@@ -1,0 +1,51 @@
+# TicketGate
+
+Plataforma de venda de ingressos para eventos: um Administrador publica Eventos e Compradores compram Ingressos pagando via Pix. (Documentação em português; no código, use o termo em inglês entre parênteses.)
+
+## Pessoas
+
+**Administrador** (`Admin`):
+Pessoa da própria plataforma que cadastra e gerencia Eventos e seus Tipos de Ingresso.
+_Avoid_: Organizador, produtor, dono do evento
+
+**Comprador** (`Buyer`):
+Pessoa com conta na plataforma que faz Pedidos e possui Ingressos.
+_Avoid_: Cliente, usuário, consumidor
+
+## Catálogo
+
+**Evento** (`Event`):
+Acontecimento com um único local, data e horário, para o qual se vendem Ingressos.
+_Avoid_: Show, sessão, apresentação
+
+**Tipo de Ingresso** (`TicketType`):
+Categoria de acesso a um Evento (ex.: Pista, VIP, Meia) com preço e estoque próprios; não há assento marcado.
+_Avoid_: Lote, setor, categoria, assento
+
+## Compra
+
+**Pedido** (`Order`):
+Intenção de compra de um Comprador para uma ou mais quantidades de Tipos de Ingresso de um mesmo Evento, paga por uma única Cobrança.
+_Avoid_: Compra, carrinho, transação
+
+**Reserva** (`Reservation`):
+Retenção temporária de estoque feita por um Pedido ainda não pago, que expira se o pagamento não chegar a tempo.
+_Avoid_: Bloqueio, hold, lock
+
+**Cobrança** (`Charge`):
+Solicitação de pagamento Pix emitida pelo Gateway para um Pedido, apresentada ao Comprador como QR code.
+_Avoid_: Pagamento, fatura, boleto
+
+**Gateway Pix Simulado** (`FakePixGateway`):
+Serviço que imita um provedor de pagamento Pix real: emite Cobranças e notifica a plataforma quando são pagas.
+_Avoid_: Mock, PSP, banco
+
+## Acesso
+
+**Ingresso** (`Ticket`):
+Direito de entrada de uma pessoa em um Evento, emitido após o pagamento do Pedido, com QR code próprio e uso único.
+_Avoid_: Bilhete, voucher, entrada
+
+**Check-in** (`CheckIn`):
+Validação de um Ingresso na entrada do Evento, que o marca como usado.
+_Avoid_: Validação, leitura, baixa
