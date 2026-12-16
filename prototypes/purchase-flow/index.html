@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — descartável. Não é código de produção.
+  Pergunta: "Como é o fluxo de compra na tela do Comprador?"
+  Três variantes estruturalmente diferentes, alternáveis por ?variant=A|B|C (barra inferior ou setas ←/→).
+  Backend falso em memória; painel "Cenários" provoca esgotado (409), expiração, Pix tardio.
+  Abrir com duplo clique (precisa de internet para os CDNs).
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE · TicketGate · fluxo de compra</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+/* ------------------------------------------------------------------ */
+/* Backend falso (em memória)                                          */
+/* ------------------------------------------------------------------ */
+const brl = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+const rnd = (n) => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+
+const seedEvents = () => [
+  { id: "e1", name: "Festival Aurora", venue: "Arena Pacaembu", city: "São Paulo", when: "Sáb, 20 mar 2027 · 21:00", tz: "horário de Brasília", sales: "open", limit: 6, color: "from-fuchsia-500 to-orange-400",
+    types: [ { id: "t1", name: "Pista", price: 180, available: 42 }, { id: "t2", name: "VIP", price: 420, available: 3 }, { id: "t3", name: "Meia", price: 90, available: 0 } ] },
+  { id: "e2", name: "Noite de Jazz no Teatro", venue: "Teatro Amazonas", city: "Manaus", when: "Sex, 9 abr 2027 · 20:00", tz: "horário de Manaus", sales: "open", limit: 4, color: "from-sky-600 to-indigo-700",
+    types: [ { id: "t4", name: "Plateia", price: 120, available: 15 }, { id: "t5", name: "Camarote", price: 250, available: 6 } ] },
+  { id: "e3", name: "Stand-up: Riso Solto", venue: "Teatro Gamboa", city: "Salvador", when: "Dom, 2 mai 2027 · 19:00", tz: "horário de Brasília", sales: "soon", salesOpen: "10/02 às 12:00", limit: 6, color: "from-amber-400 to-rose-500",
+    types: [ { id: "t6", name: "Inteira", price: 80, available: 200 } ] },
+  { id: "e4", name: "Rock na Praça", venue: "Praça da Estação", city: "Belo Horizonte", when: "Sáb, 15 jan 2027 · 16:00", tz: "horário de Brasília", sales: "closed", limit: 6, color: "from-slate-600 to-slate-900",
+    types: [ { id: "t7", name: "Pista", price: 60, available: 0 } ] },
+];
+
+function useStore() {
+  const [s, setS] = useState(() => ({ events: seedEvents(), order: null, tickets: [], notice: null,
+    scenario: { forceSoldOut: false, chargeSeconds: 60 } }));
+  const ref = useRef(s); ref.current = s;
+  const set = (fn) => setS((prev) => { const next = structuredClone(prev); fn(next); return next; });
+
+  // job de expiração (no real: BackgroundService a cada ~30 s)
+  useEffect(() => {
+    const id = setInterval(() => {
+      const o = ref.current.order;
+      if (o && o.status === "AwaitingPayment" && Date.now() > o.expiresAt) {
+        set((d) => { d.order.status = "Expired"; returnStock(d); });
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, []);
+
+  function returnStock(d) {
+    const ev = d.events.find((e) => e.id === d.order.eventId);
+    d.order.items.forEach((it) => { ev.types.find((t) => t.id === it.typeId).available += it.qty; });
+  }
+
+  const api = {
+    // POST /orders — UPDATE condicional atômico, tudo-ou-nada
+    createOrder(eventId, qtyByType) {
+      const cur = ref.current;
+      if (cur.order && cur.order.eventId === eventId && cur.order.status === "AwaitingPayment")
+        return { error: "PendingOrderExists", order: cur.order };
+      const ev = cur.events.find((e) => e.id === eventId);
+      const items = Object.entries(qtyByType).filter(([, q]) => q > 0).map(([typeId, qty]) => {
+        const t = ev.types.find((x) => x.id === typeId); return { typeId, name: t.name, qty, unit: t.price };
+      });
+      const total = items.reduce((a, i) => a + i.qty * i.unit, 0);
+      const count = items.reduce((a, i) => a + i.qty, 0);
+      if (count > ev.limit) return { error: "LimitExceeded", limit: ev.limit };
+      const short = items.filter((i) => cur.scenario.forceSoldOut || ev.types.find((t) => t.id === i.typeId).available < i.qty);
+      if (short.length) {
+        if (cur.scenario.forceSoldOut) set((d) => { // outro Comprador "levou" o estoque
+          const e = d.events.find((x) => x.id === eventId);
+          short.forEach((i) => { e.types.find((t) => t.id === i.typeId).available = Math.max(0, i.qty - 1); });
+          d.scenario.forceSoldOut = false;
+        });
+        const after = structuredClone(ref.current.events.find((x) => x.id === eventId));
+        if (cur.scenario.forceSoldOut) short.forEach((i) => { after.types.find((t) => t.id === i.typeId).available = Math.max(0, i.qty - 1); });
+        return { error: "StockUnavailable", remaining: Object.fromEntries(short.map((i) => [i.typeId, after.types.find((t) => t.id === i.typeId).available])) };
+      }
+      const order = { code: "TG-" + rnd(6), eventId, eventName: ev.name, items, total, status: "AwaitingPayment",
+        createdAt: Date.now(), expiresAt: Date.now() + cur.scenario.chargeSeconds * 1000,
+        copiaECola: "00020101021226850014br.gov.bcb.pix2563pix.ticketgate.demo/qr/v2/cobv/" + rnd(25).toLowerCase() + "5204000053039865802BR5915TICKETGATE DEMO6009SAO PAULO62070503***6304" + rnd(4) };
+      set((d) => { d.order = order; d.notice = null; const e = d.events.find((x) => x.id === eventId);
+        items.forEach((i) => { e.types.find((t) => t.id === i.typeId).available -= i.qty; }); });
+      return { order };
+    },
+    // Banco Simulado → webhook → OrderPaid → emite Ingressos (um por unidade)
+    pay() { set((d) => { if (d.order?.status !== "AwaitingPayment") return; d.order.status = "Paid";
+      d.order.items.forEach((i) => { for (let k = 0; k < i.qty; k++) d.tickets.push({ id: rnd(8), token: rnd(22), eventName: d.order.eventName, type: i.name, status: "Valid", holder: null, orderCode: d.order.code }); }); }); },
+    cancel() { set((d) => { if (d.order?.status !== "AwaitingPayment") return; d.order.status = "Cancelled"; returnStock(d); }); },
+    latePix() { set((d) => { if (!d.order || !["Expired", "Cancelled"].includes(d.order.status)) return;
+      d.notice = `Pagamento do pedido ${d.order.code} recebido após a expiração — ${brl(d.order.total)} devolvido via Pix.`; }); },
+    clearOrder() { set((d) => { d.order = null; }); },
+    scenario(patch) { set((d) => Object.assign(d.scenario, patch)); },
+    reset() { setS({ events: seedEvents(), order: null, tickets: [], notice: null, scenario: { forceSoldOut: false, chargeSeconds: 60 } }); },
+  };
+  return [s, api];
+}
+
+/* ------------------------------------------------------------------ */
+/* Pequenos componentes compartilhados                                 */
+/* ------------------------------------------------------------------ */
+function useCountdown(expiresAt) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
+  const ms = Math.max(0, (expiresAt ?? 0) - now);
+  return { ms, label: `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` };
+}
+function FakeQR({ seed, size = 160, dim }) {
+  // QR ILUSTRATIVO (no real: qrcode.react a partir do copia-e-cola / token)
+  const cells = useMemo(() => { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return Array.from({ length: 21 * 21 }, (_, i) => { h = (h * 1103515245 + 12345) >>> 0; const x = i % 21, y = Math.floor(i / 21);
+      const finder = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      if (finder) { const fx = x > 13 ? x - 14 : x, fy = y > 13 ? y - 14 : y; return fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx > 1 && fx < 5 && fy > 1 && fy < 5); }
+      return (h >> 16) & 1; }); }, [seed]);
+  return <svg width={size} height={size} viewBox="0 0 21 21" className={dim ? "opacity-20" : ""}>{cells.map((on, i) => on ? <rect key={i} x={i % 21} y={Math.floor(i / 21)} width="1" height="1" /> : null)}</svg>;
+}
+function Qty({ value, onChange, max, big }) {
+  const b = big ? "w-12 h-12 text-2xl" : "w-8 h-8";
+  return <div className="flex items-center gap-2">
+    <button className={`${b} rounded-full border bg-white disabled:opacity-30`} disabled={value <= 0} onClick={() => onChange(value - 1)}>−</button>
+    <span className={`w-6 text-center tabular-nums ${big ? "text-2xl" : ""}`}>{value}</span>
+    <button className={`${b} rounded-full border bg-white disabled:opacity-30`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+  </div>;
+}
+const salesBadge = (e) => e.sales === "soon" ? `Vendas abrem em ${e.salesOpen}` : e.sales === "closed" ? "Vendas encerradas" : e.types.every((t) => t.available === 0) ? "Esgotado" : null;
+const statusPt = { Valid: "Válido", CheckedIn: "Utilizado", CancellationRequested: "Cancelamento pendente", Cancelled: "Cancelado" };
+
+/* ------------------------------------------------------------------ */
+/* Variante A — páginas clássicas (lista → evento → revisão → Pix → OK) */
+/* ------------------------------------------------------------------ */
+function VariantA({ s, api }) {
+  const [page, setPage] = useState({ name: "list" });
+  const [qty, setQty] = useState({});
+  const [err, setErr] = useState(null);
+  const ev = s.events.find((e) => e.id === page.eventId);
+  const go = (p) => { setErr(null); setPage(p); };
+  const total = ev ? ev.types.reduce((a, t) => a + (qty[t.id] || 0) * t.price, 0) : 0;
+  const count = Object.values(qty).reduce((a, b) => a + b, 0);
+  const o = s.order;
+  const cd = useCountdown(o?.expiresAt);
+
+  const submit = () => {
+    const r = api.createOrder(ev.id, qty);
+    if (r.error === "PendingOrderExists") return go({ name: "pix" });
+    if (r.error) return setErr(r);
+    go({ name: "pix" });
+  };
+
+  return <div className="min-h-screen">
+    <header className="bg-white border-b"><div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-6">
+      <b className="text-indigo-700">TicketGate</b>
+      <button onClick={() => go({ name: "list" })} className="text-sm">Eventos</button>
+      <button onClick={() => go({ name: "mine" })} className="text-sm">Meus Ingressos ({s.tickets.length})</button>
+      <span className="ml-auto text-sm text-slate-500">Olá, Ana</span></div></header>
+    <main className="max-w-5xl mx-auto px-6 py-8">
+      {s.notice && <div className="mb-4 rounded bg-amber-50 border border-amber-300 p-3 text-sm">{s.notice}</div>}
+
+      {page.name === "list" && <>
+        <h1 className="text-2xl font-bold mb-6">Próximos eventos</h1>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">{s.events.map((e) => {
+          const badge = salesBadge(e); const min = Math.min(...e.types.map((t) => t.price));
+          return <button key={e.id} onClick={() => { setQty({}); go({ name: "event", eventId: e.id }); }} className="text-left rounded-xl overflow-hidden bg-white shadow hover:shadow-md">
+            <div className={`h-32 bg-gradient-to-br ${e.color}`} />
+            <div className="p-4"><div className="font-semibold">{e.name}</div>
+              <div className="text-sm text-slate-500">{e.when} ({e.tz}) · {e.venue}, {e.city}</div>
+              <div className="mt-2 text-sm">{badge ? <span className="text-rose-600">{badge}</span> : <>a partir de <b>{brl(min)}</b></>}</div></div></button>; })}</div></>}
+
+      {page.name === "event" && ev && <>
+        <button onClick={() => go({ name: "list" })} className="text-sm text-indigo-700">← Eventos</button>
+        <div className={`mt-3 h-40 rounded-xl bg-gradient-to-br ${ev.color}`} />
+        <h1 className="text-3xl font-bold mt-4">{ev.name}</h1>
+        <p className="text-slate-600">{ev.when} ({ev.tz}) · {ev.venue}, {ev.city}</p>
+        {salesBadge(ev) && ev.sales !== "open" ? <div className="mt-6 p-4 rounded bg-slate-100">{salesBadge(ev)}</div> : <>
+          <table className="w-full mt-6 bg-white rounded-xl overflow-hidden shadow"><tbody>{ev.types.map((t) =>
+            <tr key={t.id} className="border-b last:border-0"><td className="p-4 font-medium">{t.name}</td><td className="p-4">{brl(t.price)}</td>
+              <td className="p-4 text-sm text-slate-500">{t.available === 0 ? <span className="text-rose-600">Esgotado</span> : t.available <= 5 ? <span className="text-amber-600">Restam só {t.available}</span> : "Disponível"}</td>
+              <td className="p-4"><Qty value={qty[t.id] || 0} max={Math.min(t.available, ev.limit)} onChange={(v) => setQty({ ...qty, [t.id]: v })} /></td></tr>)}</tbody></table>
+          <p className="text-xs text-slate-500 mt-2">Limite de {ev.limit} ingressos por pessoa neste evento.</p>
+          <div className="mt-6 flex justify-end items-center gap-4"><span>{count} ingresso(s) · <b>{brl(total)}</b></span>
+            <button disabled={!count || count > ev.limit} onClick={() => go({ name: "review", eventId: ev.id })} className="px-5 py-2 rounded bg-indigo-600 text-white disabled:opacity-40">Continuar</button></div></>}</>}
+
+      {page.name === "review" && ev && <div className="max-w-lg">
+        <h1 className="text-2xl font-bold">Revisar pedido</h1><p className="text-slate-500">{ev.name}</p>
+        {err?.error === "StockUnavailable" && <div className="mt-4 p-4 rounded border border-rose-300 bg-rose-50 text-sm">
+          <b>Alguns ingressos acabaram enquanto você escolhia.</b>
+          <ul className="list-disc ml-5 mt-1">{Object.entries(err.remaining).map(([id, n]) => <li key={id}>{ev.types.find((t) => t.id === id).name}: {n === 0 ? "esgotado" : `restam só ${n}`}</li>)}</ul>
+          <button className="mt-2 underline" onClick={() => go({ name: "event", eventId: ev.id })}>Ajustar quantidades</button></div>}
+        <div className="mt-4 bg-white rounded-xl shadow divide-y">{ev.types.filter((t) => qty[t.id]).map((t) =>
+          <div key={t.id} className="p-4 flex justify-between"><span>{qty[t.id]}× {t.name}</span><span>{brl(qty[t.id] * t.price)}</span></div>)}
+          <div className="p-4 flex justify-between font-bold"><span>Total</span><span>{brl(total)}</span></div></div>
+        <p className="text-sm text-slate-500 mt-3">Pagamento via Pix. Seus ingressos ficam reservados até o fim do prazo do Pix.</p>
+        <button onClick={submit} className="mt-4 w-full py-3 rounded bg-indigo-600 text-white">Gerar Pix</button></div>}
+
+      {page.name === "pix" && o && <div className="max-w-2xl">
+        <h1 className="text-2xl font-bold">Pedido {o.code}</h1>
+        {o.status === "AwaitingPayment" && <div className="mt-4 grid md:grid-cols-2 gap-6 bg-white rounded-xl shadow p-6">
+          <div className="flex flex-col items-center"><FakeQR seed={o.copiaECola} size={200} /><span className="text-xs text-slate-400 mt-1">QR ilustrativo</span></div>
+          <div><div className="text-sm text-slate-500">Pague em até</div><div className={`text-5xl font-mono ${cd.ms < 15000 ? "text-rose-600" : ""}`}>{cd.label}</div>
+            <div className="mt-2 font-bold text-xl">{brl(o.total)}</div>
+            <label className="block mt-4 text-xs text-slate-500">Pix copia e cola</label>
+            <div className="flex gap-2"><input readOnly value={o.copiaECola} className="flex-1 border rounded px-2 text-xs" /><button className="px-2 border rounded text-sm">Copiar</button></div>
+            <button onClick={api.pay} className="mt-4 w-full py-2 rounded bg-emerald-600 text-white">Simular pagamento (demo)</button>
+            <button onClick={api.cancel} className="mt-2 w-full py-2 rounded border text-sm">Desistir do pedido</button>
+            <p className="text-xs text-slate-400 mt-2">Aguardando confirmação… a tela atualiza sozinha (SignalR).</p></div></div>}
+        {o.status === "Paid" && <div className="mt-4 p-6 rounded-xl bg-emerald-50 border border-emerald-300">
+          <div className="text-2xl">✅ Pagamento confirmado</div><p>Seus ingressos já estão em Meus Ingressos.</p>
+          <button onClick={() => { api.clearOrder(); go({ name: "mine" }); }} className="mt-3 px-4 py-2 rounded bg-emerald-600 text-white">Ver meus ingressos</button></div>}
+        {o.status === "Expired" && <div className="mt-4 p-6 rounded-xl bg-slate-100">
+          <div className="text-xl font-semibold">⌛ Cobrança expirada</div><p className="text-slate-600">Os ingressos voltaram para a venda.</p>
+          <button onClick={() => { api.clearOrder(); go({ name: "event", eventId: o.eventId }); }} className="mt-3 px-4 py-2 rounded bg-indigo-600 text-white">Fazer novo pedido</button></div>}
+        {o.status === "Cancelled" && <div className="mt-4 p-6 rounded-xl bg-slate-100"><div className="text-xl font-semibold">Pedido cancelado</div>
+          <button onClick={() => { api.clearOrder(); go({ name: "list" }); }} className="mt-3 underline">Voltar aos eventos</button></div>}</div>}
+
+      {page.name === "mine" && <>
+        <h1 className="text-2xl font-bold mb-4">Meus Ingressos</h1>
+        {!s.tickets.length && <p className="text-slate-500">Nenhum ingresso ainda.</p>}
+        <div className="grid md:grid-cols-3 gap-4">{s.tickets.map((t) => <div key={t.id} className="bg-white rounded-xl shadow p-4">
+          <div className="font-semibold">{t.eventName}</div><div className="text-sm text-slate-500">{t.type} · {t.orderCode}</div>
+          <div className="my-3 flex justify-center"><FakeQR seed={t.token} size={120} /></div>
+          <div className="text-xs">Titular: <button className="underline">{t.holder ?? "adicionar (opcional)"}</button></div>
+          <div className="flex justify-between text-xs mt-2"><button className="underline">Gerar novo QR</button><button className="underline text-rose-600">Solicitar cancelamento</button></div></div>)}</div></>}
+    </main></div>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Variante B — agenda em lista, acordeão + barra fixa + gaveta Pix     */
+/* ------------------------------------------------------------------ */
+function VariantB({ s, api }) {
+  const [open, setOpen] = useState(null);
+  const [qty, setQty] = useState({});
+  const [drawer, setDrawer] = useState(null); // "pix" | "mine"
+  const [toast, setToast] = useState(null);
+  const [shake, setShake] = useState(false);
+  const ev = s.events.find((e) => e.id === open);
+  const count = Object.values(qty).reduce((a, b) => a + b, 0);
+  const total = ev ? ev.types.reduce((a, t) => a + (qty[t.id] || 0) * t.price, 0) : 0;
+  const o = s.order; const cd = useCountdown(o?.expiresAt);
+
+  const buy = () => {
+    const r = api.createOrder(ev.id, qty);
+    if (r.error === "StockUnavailable") {
+      setShake(true); setTimeout(() => setShake(false), 500);
+      const fixed = { ...qty }; Object.entries(r.remaining).forEach(([id, n]) => fixed[id] = Math.min(fixed[id], n)); setQty(fixed);
+      setToast("Alguns ingressos acabaram — ajustamos as quantidades para o que ainda resta."); setTimeout(() => setToast(null), 4000); return;
+    }
+    setDrawer("pix");
+  };
+
+  return <div className="min-h-screen pb-28 bg-white">
+    <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b"><div className="max-w-3xl mx-auto px-4 h-14 flex items-center">
+      <b>ticketgate</b><button onClick={() => setDrawer("mine")} className="ml-auto text-sm rounded-full bg-slate-100 px-3 py-1">🎟 {s.tickets.length}</button></div></header>
+    <main className="max-w-3xl mx-auto px-4">
+      {s.notice && <div className="mt-4 rounded bg-amber-50 border border-amber-300 p-3 text-sm">{s.notice}</div>}
+      <h2 className="mt-6 mb-2 text-xs uppercase tracking-widest text-slate-400">Agenda</h2>
+      {s.events.map((e) => { const badge = salesBadge(e); const isOpen = open === e.id;
+        return <div key={e.id} className="border-b">
+          <button onClick={() => { setOpen(isOpen ? null : e.id); setQty({}); }} className="w-full flex items-center gap-4 py-4 text-left">
+            <div className={`w-14 h-14 rounded-lg bg-gradient-to-br ${e.color} text-white text-xs font-bold flex items-center justify-center text-center leading-tight`}>{e.when.split("·")[0].split(",")[1]}</div>
+            <div className="flex-1"><div className="font-semibold">{e.name}</div><div className="text-sm text-slate-500">{e.when.split("· ")[1]} ({e.tz}) · {e.city}</div></div>
+            <div className="text-sm">{badge ? <span className="text-slate-400">{badge}</span> : <span className="text-indigo-600">Ingressos ▾</span>}</div></button>
+          {isOpen && !badge && <div className="pb-4 pl-18 space-y-2">{e.types.map((t) =>
+            <div key={t.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
+              <div><div className="font-medium">{t.name} · {brl(t.price)}</div><div className="text-xs text-slate-500">{t.available === 0 ? "Esgotado" : t.available <= 5 ? `Restam só ${t.available}` : `${t.available} disponíveis`}</div></div>
+              <Qty value={qty[t.id] || 0} max={Math.min(t.available, e.limit)} onChange={(v) => setQty({ ...qty, [t.id]: v })} /></div>)}
+            <div className="text-xs text-slate-400">Máx. {e.limit} por pessoa</div></div>}</div>; })}
+    </main>
+    {ev && count > 0 && !drawer && <div className={`fixed bottom-16 inset-x-0 px-4 ${shake ? "animate-bounce" : ""}`}><div className="max-w-3xl mx-auto rounded-2xl bg-slate-900 text-white p-4 flex items-center shadow-xl">
+      <div><div className="text-sm text-slate-300">{ev.name}</div><div>{count} ingresso(s) · <b>{brl(total)}</b></div></div>
+      <button onClick={buy} className="ml-auto rounded-xl bg-emerald-500 px-5 py-2 font-semibold">Pagar com Pix</button></div></div>}
+    {toast && <div className="fixed top-16 inset-x-0 flex justify-center"><div className="rounded-lg bg-rose-600 text-white px-4 py-2 shadow">{toast}</div></div>}
+
+    {drawer && <div className="fixed inset-0 z-20 flex"><div className="flex-1 bg-black/40" onClick={() => setDrawer(null)} />
+      <aside className="w-full max-w-md bg-white h-full p-6 overflow-auto">
+        <button onClick={() => setDrawer(null)} className="text-sm text-slate-500">Fechar ✕</button>
+        {drawer === "pix" && o && <>
+          <h3 className="text-xl font-bold mt-2">{o.eventName}</h3><div className="text-sm text-slate-500">Pedido {o.code} · {brl(o.total)}</div>
+          {o.status === "AwaitingPayment" && <>
+            <div className="mt-4 h-2 rounded bg-slate-100 overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{ width: `${(cd.ms / (s.scenario.chargeSeconds * 1000)) * 100}%` }} /></div>
+            <div className="text-sm mt-1">Expira em <b className="font-mono">{cd.label}</b></div>
+            <div className="mt-4 flex justify-center"><FakeQR seed={o.copiaECola} size={220} /></div>
+            <button className="mt-4 w-full py-2 rounded-xl border">Copiar código Pix</button>
+            <button onClick={api.pay} className="mt-2 w-full py-2 rounded-xl bg-emerald-600 text-white">Simular pagamento (demo)</button>
+            <button onClick={api.cancel} className="mt-2 w-full text-sm text-slate-500 underline">Desistir</button></>}
+          {o.status === "Paid" && <><div className="mt-6 text-center text-4xl">🎉</div><p className="text-center font-semibold">Pago! Aqui estão seus ingressos:</p>
+            <div className="mt-4 flex gap-3 overflow-x-auto snap-x">{s.tickets.filter((t) => t.orderCode === o.code).map((t) =>
+              <div key={t.id} className="snap-center shrink-0 w-48 rounded-xl border p-3 text-center"><FakeQR seed={t.token} size={140} /><div className="text-sm mt-1">{t.type}</div></div>)}</div></>}
+          {o.status === "Expired" && <div className="mt-6 text-center"><div className="text-4xl">⌛</div><p className="font-semibold">Cobrança expirada</p>
+            <button onClick={() => { api.clearOrder(); setDrawer(null); }} className="mt-3 rounded-xl bg-indigo-600 text-white px-4 py-2">Escolher de novo</button></div>}
+          {o.status === "Cancelled" && <p className="mt-6">Pedido cancelado.</p>}</>}
+        {drawer === "mine" && <><h3 className="text-xl font-bold mt-2">Meus Ingressos</h3>
+          {!s.tickets.length && <p className="text-slate-500 mt-2">Nada por aqui ainda.</p>}
+          {s.tickets.map((t) => <details key={t.id} className="border-b py-3"><summary className="cursor-pointer"><b>{t.eventName}</b> · {t.type} <span className="text-xs text-emerald-600">{statusPt[t.status]}</span></summary>
+            <div className="flex gap-4 items-center mt-2"><FakeQR seed={t.token} size={110} /><div className="text-sm space-y-1">
+              <div>Titular: <u>{t.holder ?? "adicionar"}</u></div><div><u>Gerar novo QR</u></div><div className="text-rose-600"><u>Solicitar cancelamento</u></div></div></div></details>)}</>}
+      </aside></div>}
+  </div>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Variante C — wizard mobile-first em passos com anel de tempo         */
+/* ------------------------------------------------------------------ */
+function VariantC({ s, api }) {
+  const [step, setStep] = useState(1);
+  const [evId, setEvId] = useState(null);
+  const [qty, setQty] = useState({});
+  const [sheet, setSheet] = useState(null);
+  const [tab, setTab] = useState("buy");
+  const ev = s.events.find((e) => e.id === evId);
+  const count = Object.values(qty).reduce((a, b) => a + b, 0);
+  const total = ev ? ev.types.reduce((a, t) => a + (qty[t.id] || 0) * t.price, 0) : 0;
+  const o = s.order; const cd = useCountdown(o?.expiresAt);
+  const steps = ["Evento", "Ingressos", "Pix", "Pronto"];
+  useEffect(() => { if (o?.status === "Paid" && step === 3) setStep(4); }, [o?.status]);
+  const frac = o ? cd.ms / (s.scenario.chargeSeconds * 1000) : 0;
+
+  const next = () => { const r = api.createOrder(ev.id, qty);
+    if (r.error === "StockUnavailable") return setSheet(r);
+    setStep(3); };
+
+  return <div className="min-h-screen bg-slate-200 flex justify-center">
+    <div className="w-full max-w-sm bg-white min-h-screen flex flex-col">
+      <div className="flex text-sm border-b">{[["buy", "Comprar"], ["mine", `Ingressos (${s.tickets.length})`]].map(([k, l]) =>
+        <button key={k} onClick={() => setTab(k)} className={`flex-1 py-3 ${tab === k ? "border-b-2 border-violet-600 font-semibold" : "text-slate-400"}`}>{l}</button>)}</div>
+      {tab === "buy" && <>
+        <div className="flex px-4 pt-4 gap-1">{steps.map((l, i) => <div key={l} className="flex-1"><div className={`h-1 rounded ${i + 1 <= step ? "bg-violet-600" : "bg-slate-200"}`} /><div className={`text-[10px] mt-1 ${i + 1 === step ? "text-violet-700 font-bold" : "text-slate-400"}`}>{i + 1}. {l}</div></div>)}</div>
+        {s.notice && <div className="m-4 rounded bg-amber-50 border border-amber-300 p-3 text-xs">{s.notice}</div>}
+        <div className="flex-1 p-4">
+          {step === 1 && <div className="space-y-4">{s.events.map((e) => { const badge = salesBadge(e);
+            return <button key={e.id} disabled={!!badge} onClick={() => { setEvId(e.id); setQty({}); setStep(2); }} className="w-full text-left rounded-2xl overflow-hidden shadow disabled:opacity-50">
+              <div className={`h-28 bg-gradient-to-br ${e.color} p-3 flex items-end text-white font-bold text-lg`}>{e.name}</div>
+              <div className="p-3 text-sm">{e.when} <span className="text-slate-400">({e.tz})</span><br />{e.city}{badge && <div className="text-rose-600">{badge}</div>}</div></button>; })}</div>}
+          {step === 2 && ev && <><h2 className="text-xl font-bold">{ev.name}</h2><p className="text-xs text-slate-500 mb-4">Máx. {ev.limit} ingressos</p>
+            <div className="space-y-6">{ev.types.map((t) => <div key={t.id} className="flex items-center justify-between">
+              <div><div className="text-lg font-semibold">{t.name}</div><div>{brl(t.price)}</div><div className="text-xs text-slate-500">{t.available === 0 ? "Esgotado" : t.available <= 5 ? `Restam só ${t.available}` : ""}</div></div>
+              <Qty big value={qty[t.id] || 0} max={Math.min(t.available, ev.limit)} onChange={(v) => setQty({ ...qty, [t.id]: v })} /></div>)}</div></>}
+          {step === 3 && o && <div className="flex flex-col items-center text-center">
+            {o.status === "AwaitingPayment" && <>
+              <div className="relative mt-2"><svg width="260" height="260" className="-rotate-90"><circle cx="130" cy="130" r="122" fill="none" stroke="#e2e8f0" strokeWidth="8" />
+                <circle cx="130" cy="130" r="122" fill="none" stroke={frac < 0.25 ? "#e11d48" : "#7c3aed"} strokeWidth="8" strokeDasharray={2 * Math.PI * 122} strokeDashoffset={2 * Math.PI * 122 * (1 - frac)} /></svg>
+                <div className="absolute inset-0 flex items-center justify-center"><FakeQR seed={o.copiaECola} size={170} /></div></div>
+              <div className="font-mono text-3xl mt-2">{cd.label}</div><div className="text-lg font-bold">{brl(o.total)}</div>
+              <button className="mt-3 w-full py-3 rounded-full border">Copiar Pix copia e cola</button>
+              <button onClick={api.pay} className="mt-2 w-full py-3 rounded-full bg-emerald-600 text-white">Simular pagamento (demo)</button>
+              <button onClick={api.cancel} className="mt-2 text-sm text-slate-500 underline">Desistir</button></>}
+            {o.status === "Expired" && <><div className="w-60 h-60 rounded-full border-8 border-slate-200 flex items-center justify-center"><FakeQR seed={o.copiaECola} size={150} dim /></div>
+              <p className="mt-4 font-semibold">O Pix expirou</p><p className="text-sm text-slate-500">Os ingressos foram liberados.</p>
+              <button onClick={() => { api.clearOrder(); setStep(2); }} className="mt-4 w-full py-3 rounded-full bg-violet-600 text-white">Tentar de novo</button></>}
+            {o.status === "Cancelled" && <><p className="mt-8">Pedido cancelado.</p><button onClick={() => { api.clearOrder(); setStep(1); }} className="mt-4 underline">Recomeçar</button></>}</div>}
+          {step === 4 && o && <div className="text-center"><div className="text-5xl mt-4">🎟</div><h2 className="text-xl font-bold">Tudo certo!</h2><p className="text-sm text-slate-500">Pedido {o.code}</p>
+            <div className="mt-4 flex gap-3 overflow-x-auto snap-x pb-2">{s.tickets.filter((t) => t.orderCode === o.code).map((t) =>
+              <div key={t.id} className="snap-center shrink-0 w-56 rounded-2xl bg-violet-700 text-white p-4"><div className="font-bold">{t.eventName}</div><div className="text-sm">{t.type}</div>
+                <div className="bg-white rounded-xl mt-3 p-2 flex justify-center text-black"><FakeQR seed={t.token} size={150} /></div></div>)}</div>
+            <button onClick={() => { api.clearOrder(); setStep(1); setTab("mine"); }} className="mt-4 w-full py-3 rounded-full bg-violet-600 text-white">Ir para meus ingressos</button></div>}
+        </div>
+        {step === 2 && <div className="p-4 border-t flex gap-2"><button onClick={() => setStep(1)} className="px-4 py-3 rounded-full border">Voltar</button>
+          <button disabled={!count} onClick={next} className="flex-1 py-3 rounded-full bg-violet-600 text-white disabled:opacity-40">Pagar {brl(total)} com Pix</button></div>}
+      </>}
+      {tab === "mine" && <div className="p-4 space-y-3">{!s.tickets.length && <p className="text-slate-500">Sem ingressos.</p>}
+        {s.tickets.map((t) => <div key={t.id} className="rounded-2xl bg-violet-700 text-white p-4 flex gap-3 items-center">
+          <div className="bg-white rounded-lg p-1"><FakeQR seed={t.token} size={80} /></div>
+          <div className="text-sm"><b>{t.eventName}</b><br />{t.type} · {statusPt[t.status]}<br /><u className="text-xs">Titular · Novo QR · Cancelar</u></div></div>)}</div>}
+      {sheet && <div className="fixed inset-0 bg-black/40 flex items-end justify-center"><div className="w-full max-w-sm bg-white rounded-t-3xl p-6">
+        <h3 className="font-bold text-lg">Alguns ingressos acabaram</h3>
+        <ul className="mt-2 text-sm">{Object.entries(sheet.remaining).map(([id, n]) => <li key={id}>{ev.types.find((t) => t.id === id).name}: {n === 0 ? "esgotado" : `restam ${n}`}</li>)}</ul>
+        <button onClick={() => { const f = { ...qty }; Object.entries(sheet.remaining).forEach(([id, n]) => f[id] = Math.min(f[id], n)); setQty(f); setSheet(null); }} className="mt-4 w-full py-3 rounded-full bg-violet-600 text-white">Ajustar e continuar</button></div></div>}
+    </div></div>;
+}
+
+/* ------------------------------------------------------------------ */
+/* Painéis do protótipo (cenários + estado) e switcher                 */
+/* ------------------------------------------------------------------ */
+function ScenarioPanel({ s, api }) {
+  const [open, setOpen] = useState(false);
+  return <div className="fixed top-3 right-3 z-50 w-72 text-xs font-mono">
+    <div className="rounded-lg bg-yellow-300 text-black shadow-lg border-2 border-black">
+      <button onClick={() => setOpen(!open)} className="w-full text-left px-3 py-2 font-bold">PROTOTYPE · Cenários {open ? "▴" : "▾"}</button>
+      {open && <div className="px-3 pb-3 space-y-2">
+        <label className="flex gap-2"><input type="checkbox" checked={s.scenario.forceSoldOut} onChange={(e) => api.scenario({ forceSoldOut: e.target.checked })} />Próximo pedido perde a disputa (409)</label>
+        <label className="flex gap-2 items-center">Cobrança:
+          <select value={s.scenario.chargeSeconds} onChange={(e) => api.scenario({ chargeSeconds: +e.target.value })} className="border">
+            <option value={20}>20 s</option><option value={60}>60 s</option><option value={900}>15 min</option></select></label>
+        <button disabled={!s.order || !["Expired", "Cancelled"].includes(s.order.status)} onClick={api.latePix} className="block w-full border border-black rounded px-2 py-1 disabled:opacity-30">Pix chega após expirar</button>
+        <button onClick={api.reset} className="block w-full border border-black rounded px-2 py-1">Reset</button>
+        <details><summary className="cursor-pointer">Estado</summary>
+          <pre className="max-h-64 overflow-auto bg-white p-2 mt-1 text-[10px]">{JSON.stringify({ order: s.order && { ...s.order, copiaECola: s.order.copiaECola.slice(0, 24) + "…" },
+            stock: Object.fromEntries(s.events.flatMap((e) => e.types.map((t) => [`${e.name.split(" ")[0]}/${t.name}`, t.available]))), tickets: s.tickets.length, notice: s.notice }, null, 1)}</pre></details>
+      </div>}</div></div>;
+}
+
+const VARIANTS = [ ["A", "Páginas clássicas", VariantA], ["B", "Agenda + gaveta", VariantB], ["C", "Wizard mobile", VariantC] ];
+function PrototypeSwitcher({ current, onChange }) {
+  const i = VARIANTS.findIndex(([k]) => k === current);
+  const go = (d) => onChange(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length][0]);
+  useEffect(() => { const h = (e) => { if (e.target.closest("input,textarea,select,[contenteditable]")) return;
+    if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); });
+  return <div className="fixed bottom-3 left-3 z-50 opacity-80 hover:opacity-100 flex items-center gap-3 rounded-full bg-black text-yellow-300 px-4 py-2 shadow-2xl font-mono text-sm">
+    <button onClick={() => go(-1)}>◀</button><span>{current} ({VARIANTS[i][1]})</span><button onClick={() => go(1)}>▶</button></div>;
+}
+
+function App() {
+  const [variant, setVariant] = useState(() => new URLSearchParams(location.search).get("variant") ?? "A");
+  const [s, api] = useStore();
+  const change = (v) => { const u = new URL(location.href); u.searchParams.set("variant", v); history.replaceState(null, "", u); setVariant(v); };
+  const V = VARIANTS.find(([k]) => k === variant)?.[2] ?? VariantA;
+  return <><V key={variant} s={s} api={api} /><ScenarioPanel s={s} api={api} /><PrototypeSwitcher current={variant} onChange={change} /></>;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
