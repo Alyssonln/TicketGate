@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "src/TicketGate.AppHost/TicketGate.AppHost.csproj"
+  }
+}

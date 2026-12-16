@@ -1,0 +1,96 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Respawn;
+using Testcontainers.PostgreSql;
+using TicketGate.Infrastructure.Persistence;
+
+namespace TicketGate.Api.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// One real PostgreSQL (Testcontainers) and one in-memory API shared by every test in
+/// the <see cref="UsesPostgresApi"/> collection. Migrations run once; <see cref="ResetAsync"/> wipes data between tests.
+/// </summary>
+public sealed class PostgresApi : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private Respawner? _respawner;
+    private TicketGateApiFactory? _factory;
+
+    public TicketGateApiFactory Factory =>
+        _factory ?? throw new InvalidOperationException("The fixture has not been initialized.");
+
+    public async ValueTask InitializeAsync()
+    {
+        await _database.StartAsync();
+        _factory = new TicketGateApiFactory(_database.GetConnectionString());
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<TicketGateDbContext>().Database.MigrateAsync();
+    }
+
+    /// <summary>Deletes every row (keeping the schema) and puts the clock back to its start.</summary>
+    public async Task ResetAsync()
+    {
+        await using var connection = new NpgsqlConnection(_database.GetConnectionString());
+        await connection.OpenAsync();
+
+        _respawner ??= await CreateRespawnerAsync(connection);
+        if (_respawner is not null)
+        {
+            await _respawner.ResetAsync(connection);
+        }
+
+        Factory.Clock.SetUtcNow(TicketGateApiFactory.InitialTime);
+    }
+
+    /// <summary>Returns null while the schema has no tables yet: Respawn refuses to run on an empty schema.</summary>
+    private static async Task<Respawner?> CreateRespawnerAsync(NpgsqlConnection connection)
+    {
+        await using var countTables = new NpgsqlCommand(
+            """
+            SELECT count(*) FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '__EFMigrationsHistory'
+            """,
+            connection);
+        if ((long)(await countTables.ExecuteScalarAsync())! == 0)
+        {
+            return null;
+        }
+
+        return await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.Postgres,
+            SchemasToInclude = ["public"],
+            TablesToIgnore = ["__EFMigrationsHistory"],
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null)
+        {
+            await _factory.DisposeAsync();
+        }
+
+        await _database.DisposeAsync();
+    }
+}
+
+[CollectionDefinition(nameof(UsesPostgresApi))]
+public sealed class UsesPostgresApi : ICollectionFixture<PostgresApi>;
+
+/// <summary>Base class for tests that need the real database: starts each test from empty tables.</summary>
+[Collection(nameof(UsesPostgresApi))]
+public abstract class PostgresApiTest(PostgresApi fixture) : IAsyncLifetime
+{
+    protected TicketGateApiFactory Api => fixture.Factory;
+
+    public async ValueTask InitializeAsync() => await fixture.ResetAsync();
+
+    public ValueTask DisposeAsync()
+    {
+        GC.SuppressFinalize(this);
+        return ValueTask.CompletedTask;
+    }
+}

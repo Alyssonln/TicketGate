@@ -1,0 +1,6 @@
+@TicketGate.Api_HostAddress = http://localhost:5147
+
+GET {{TicketGate.Api_HostAddress}}/api/health
+Accept: application/json
+
+###

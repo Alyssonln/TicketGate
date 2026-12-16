@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>dotnet-TicketGate.MigrationService-1bb25124-950f-4309-80f9-0c380b61fc06</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TicketGate.Infrastructure\TicketGate.Infrastructure.csproj" />
+    <ProjectReference Include="..\TicketGate.ServiceDefaults\TicketGate.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

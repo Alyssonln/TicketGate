@@ -2,9 +2,55 @@
 
 Projeto de portfólio: plataforma web de venda de ingressos para eventos, com pagamento via Pix (gateway simulado), reserva temporária de estoque e proteção contra venda duplicada.
 
-- **Backend:** .NET / C#
-- **Frontend:** React / TypeScript
+- **Backend:** .NET 10 / C#, ASP.NET Core Controllers, EF Core + PostgreSQL, orquestrado com .NET Aspire
+- **Frontend:** React 19 / TypeScript (Vite, TanStack Query, client gerado com Orval)
 
-## Status
+Vocabulário do domínio em [GLOSSARY.md](GLOSSARY.md); decisões arquiteturais em [docs/adr](docs/adr).
 
-Em planejamento. O mapa de decisões vive nas issues com o label `wayfinder:map`. Vocabulário do domínio em [GLOSSARY.md](GLOSSARY.md).
+## Como rodar
+
+Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download) (ou mais novo), [Node.js 24+](https://nodejs.org), [pnpm](https://pnpm.io/installation) e Docker (ou Podman) rodando.
+
+```sh
+dotnet run --project src/TicketGate.AppHost
+```
+
+O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService), sobe a API e a SPA (Vite) e abre o dashboard do Aspire, onde aparecem os endereços de cada recurso. Com a [Aspire CLI](https://aspire.dev) instalada, `aspire run` na raiz faz o mesmo.
+
+- **SPA:** endpoint do recurso `web`. O Vite faz proxy de `/api` para a API, então navegador, SPA e API ficam na mesma origem (exigido pela autenticação por cookie, [ADR 0003](docs/adr/0003-cookie-auth-instead-of-jwt.md)). Em produção, a própria API serve o build da SPA.
+- **API:** endpoint do recurso `api`. Documentação interativa (Scalar) em `/docs` e documento OpenAPI em `/openapi/v1.json`.
+
+## Estrutura
+
+```
+src/
+  TicketGate.Domain            regras de negócio, sem dependências
+  TicketGate.Application       casos de uso (handlers) e portas
+  TicketGate.Infrastructure    EF Core/PostgreSQL e adaptadores das portas
+  TicketGate.Api               controllers, OpenAPI, ProblemDetails; serve a SPA
+  TicketGate.MigrationService  aplica as migrations do EF Core e termina
+  TicketGate.AppHost           orquestração Aspire (dev)
+  TicketGate.ServiceDefaults   telemetria, health checks e resiliência compartilhados
+  web/                         SPA React
+tests/
+  TicketGate.Api.IntegrationTests  API real + PostgreSQL (Testcontainers) + Respawn
+  TicketGate.ArchitectureTests     regras da Clean Architecture (NetArchTest)
+```
+
+## Desenvolvimento
+
+```sh
+dotnet build TicketGate.slnx     # também regenera src/web/openapi/ticketgate-api.json
+dotnet test --solution TicketGate.slnx   # testes de integração precisam do Docker
+```
+
+```sh
+cd src/web
+pnpm install
+pnpm generate:api   # regenera o client (tipos, hooks, schemas Zod e handlers MSW) a partir do OpenAPI
+pnpm lint && pnpm typecheck && pnpm test
+```
+
+Depois de mudar um contrato da API: `dotnet build` e `pnpm generate:api`, e faça commit dos dois resultados. O CI falha se algum deles estiver desatualizado.
+
+Migrations: `dotnet ef migrations add <Nome> --project src/TicketGate.Infrastructure --output-dir Persistence/Migrations` (a ferramenta está no manifesto: `dotnet tool restore`).
