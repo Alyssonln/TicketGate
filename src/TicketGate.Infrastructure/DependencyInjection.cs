@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
+using TicketGate.Infrastructure.Catalog;
 using TicketGate.Infrastructure.Health;
 using TicketGate.Infrastructure.Persistence;
 
@@ -17,6 +19,7 @@ public static class DependencyInjection
         builder.AddNpgsqlDbContext<TicketGateDbContext>(TicketGateDbContext.ConnectionStringName);
 
         builder.Services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
+        builder.Services.AddScoped<IEventRepository, EventRepository>();
 
         return builder;
     }

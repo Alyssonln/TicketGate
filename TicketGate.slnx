@@ -11,5 +11,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/TicketGate.Api.IntegrationTests/TicketGate.Api.IntegrationTests.csproj" />
     <Project Path="tests/TicketGate.ArchitectureTests/TicketGate.ArchitectureTests.csproj" />
+    <Project Path="tests/TicketGate.Domain.UnitTests/TicketGate.Domain.UnitTests.csproj" />
   </Folder>
 </Solution>

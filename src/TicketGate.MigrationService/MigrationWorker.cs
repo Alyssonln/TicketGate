@@ -1,19 +1,25 @@
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using TicketGate.Infrastructure.Persistence;
+using TicketGate.Infrastructure.Persistence.Seed;
 
 namespace TicketGate.MigrationService;
 
 /// <summary>
-/// Applies pending EF Core migrations, then stops the process. Aspire starts the API only after this
-/// completes; in production it runs as a Container Apps Job before each revision (ADR 0004).
+/// Applies pending EF Core migrations (and, with <c>Seed:Demo</c>, the sample data), then stops the process.
+/// Aspire starts the API only after this completes; in production it runs as a Container Apps Job before each revision (ADR 0004).
 /// </summary>
 internal sealed partial class MigrationWorker(
     IServiceProvider services,
+    IConfiguration configuration,
+    TimeProvider clock,
     IHostApplicationLifetime lifetime,
     ILogger<MigrationWorker> logger) : BackgroundService
 {
     public const string ActivitySourceName = "TicketGate.Migrations";
+
+    /// <summary>Turns on the sample data (development and the public demo).</summary>
+    public const string SeedDemoKey = "Seed:Demo";
 
     private static readonly ActivitySource ActivitySource = new(ActivitySourceName);
 
@@ -30,6 +36,12 @@ internal sealed partial class MigrationWorker(
                 .ExecuteAsync(() => db.Database.MigrateAsync(stoppingToken));
 
             LogMigrated(logger);
+
+            if (configuration.GetValue<bool>(SeedDemoKey))
+            {
+                await CatalogSeeder.SeedAsync(db, clock, stoppingToken);
+                LogSeeded(logger);
+            }
         }
         catch (Exception exception)
         {
@@ -46,6 +58,9 @@ internal sealed partial class MigrationWorker(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database migrations applied")]
     private static partial void LogMigrated(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sample catalog seeded (skipped if Events already existed)")]
+    private static partial void LogSeeded(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Applying database migrations failed")]
     private static partial void LogMigrationFailed(ILogger logger, Exception exception);

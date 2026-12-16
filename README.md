@@ -15,7 +15,7 @@ Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download) (ou mais n
 dotnet run --project src/TicketGate.AppHost
 ```
 
-O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService), sobe a API e a SPA (Vite) e abre o dashboard do Aspire, onde aparecem os endereços de cada recurso. Com a [Aspire CLI](https://aspire.dev) instalada, `aspire run` na raiz faz o mesmo.
+O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService) e o seed de desenvolvimento (Eventos de exemplo com datas relativas a hoje, ligado por `Seed:Demo=true`), sobe a API e a SPA (Vite) e abre o dashboard do Aspire, onde aparecem os endereços de cada recurso. Com a [Aspire CLI](https://aspire.dev) instalada, `aspire run` na raiz faz o mesmo.
 
 - **SPA:** endpoint do recurso `web`. O Vite faz proxy de `/api` para a API, então navegador, SPA e API ficam na mesma origem (exigido pela autenticação por cookie, [ADR 0003](docs/adr/0003-cookie-auth-instead-of-jwt.md)). Em produção, a própria API serve o build da SPA.
 - **API:** endpoint do recurso `api`. Documentação interativa (Scalar) em `/docs` e documento OpenAPI em `/openapi/v1.json`.
@@ -33,6 +33,7 @@ src/
   TicketGate.ServiceDefaults   telemetria, health checks e resiliência compartilhados
   web/                         SPA React
 tests/
+  TicketGate.Domain.UnitTests      invariantes do domínio (xUnit + Shouldly)
   TicketGate.Api.IntegrationTests  API real + PostgreSQL (Testcontainers) + Respawn
   TicketGate.ArchitectureTests     regras da Clean Architecture (NetArchTest)
 ```

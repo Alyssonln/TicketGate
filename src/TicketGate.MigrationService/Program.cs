@@ -5,6 +5,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddInfrastructure();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddHostedService<MigrationWorker>();
 builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(MigrationWorker.ActivitySourceName));

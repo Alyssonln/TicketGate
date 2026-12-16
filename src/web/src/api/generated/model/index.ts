@@ -6,4 +6,13 @@
  */
 
 export * from './componentStatus';
+export * from './eventCategory';
+export * from './eventDetails';
+export * from './eventSummary';
 export * from './healthResponse';
+export * from './listEventsParams';
+export * from './problemDetails';
+export * from './salesStatus';
+export * from './ticketTypeAvailability';
+export * from './validationProblemDetails';
+export * from './validationProblemDetailsErrors';

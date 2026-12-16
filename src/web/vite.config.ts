@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -6,7 +7,7 @@ import { defineConfig } from 'vite';
 const apiTarget = process.env.API_HTTPS ?? process.env.API_HTTP;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     // Same origin in dev too (ADR 0003): the browser only talks to Vite, which forwards /api.
     proxy: apiTarget ? { '/api': { target: apiTarget, changeOrigin: true, secure: false } } : undefined,

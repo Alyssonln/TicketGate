@@ -1,6 +1,8 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Scalar.AspNetCore;
+using TicketGate.Api.Http;
 using TicketGate.Application;
 using TicketGate.Infrastructure;
 
@@ -14,11 +16,10 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 
 builder.Services
-    .AddControllers(options => options.Filters.Add(new ProducesAttribute("application/json")))
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddControllers(options => options.Filters.Add(new ProducesJsonAttribute()))
+    .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
 // The OpenAPI generator reads these options (not MVC's) to describe the schemas.
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
 {
@@ -45,3 +46,11 @@ app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.S
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// Enums travel as names; numbers only as JSON numbers (the web default also reads them from strings,
+// which makes the OpenAPI document describe every number as "integer | string").
+static void ConfigureJson(JsonSerializerOptions options)
+{
+    options.Converters.Add(new JsonStringEnumConverter());
+    options.NumberHandling = JsonNumberHandling.Strict;
+}

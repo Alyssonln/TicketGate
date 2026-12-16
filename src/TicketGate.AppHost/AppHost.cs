@@ -8,6 +8,7 @@ var database = postgres.AddDatabase("ticketgate");
 
 var migrations = builder.AddDotnetProject("migrations", "../TicketGate.MigrationService/TicketGate.MigrationService.csproj")
     .WithReference(database)
+    .WithEnvironment("Seed__Demo", "true")
     .WaitFor(database);
 
 var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.csproj")

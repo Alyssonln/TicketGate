@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+
+/* Fonts are self-hosted (bundled from @fontsource): no CDN at runtime. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/space-grotesk/700.css';
+
+/*
+ * Visual identity of the public area: variant C "Lima & Violeta" (issue #21).
+ * shadcn/ui-style semantic tokens; the Admin area will scope its own neutral values.
+ */
+:root {
+  --background: #f5f5f0;
+  --foreground: #0e0e10;
+  --card: #ffffff;
+  --card-foreground: #0e0e10;
+  --popover: #ffffff;
+  --popover-foreground: #0e0e10;
+  --primary: #0e0e10;
+  --primary-foreground: #f5f5f0;
+  --secondary: #c8f135;
+  --secondary-foreground: #0e0e10;
+  --accent: #c8f135;
+  --accent-soft: #e6faa0;
+  --accent-foreground: #0e0e10;
+  --muted: #e9e9e2;
+  --muted-foreground: #5e5e66;
+  --border: #0e0e10;
+  --input: #0e0e10;
+  --ring: #7c5cff;
+  --destructive: #d92d4a;
+
+  /* Flat card colours for Events. */
+  --event-violet: #7c5cff;
+  --event-lime: #c8f135;
+  --event-pink: #ff8fb1;
+  --event-sky: #57d3ff;
+  --event-orange: #ffb547;
+  --event-graphite: #2c2c34;
+
+  --radius: 14px;
+  --radius-btn: 10px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+
+  --color-event-violet: var(--event-violet);
+  --color-event-lime: var(--event-lime);
+  --color-event-pink: var(--event-pink);
+  --color-event-sky: var(--event-sky);
+  --color-event-orange: var(--event-orange);
+  --color-event-graphite: var(--event-graphite);
+
+  --radius-card: var(--radius);
+  --radius-button: var(--radius-btn);
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/* Heavy uppercase display type (headings, prices, logo). */
+@utility font-display-caps {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+}
+
+/* The key word of a heading, behind a lime highlighter block. */
+@utility highlight {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  padding: 0 0.15em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Wavy underline of section titles. */
+@utility wavy-underline {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 Q5 0 10 4 T20 4 T30 4 T40 4' fill='none' stroke='%230E0E10' stroke-width='2.5'/%3E%3C/svg%3E")
+    repeat-x left bottom / 40px 8px;
+  padding-bottom: 10px;
+}
