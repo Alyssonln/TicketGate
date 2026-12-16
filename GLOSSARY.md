@@ -28,8 +28,16 @@ _Avoid_: Lote, setor, categoria, assento
 Intenção de compra de um Comprador para uma ou mais quantidades de Tipos de Ingresso de um mesmo Evento, paga por uma única Cobrança.
 _Avoid_: Compra, carrinho, transação
 
+**Item do Pedido** (`OrderItem`):
+Quantidade de um Tipo de Ingresso dentro de um Pedido, com o preço unitário vigente no momento do Pedido.
+_Avoid_: Linha, produto
+
+**Código do Pedido** (`OrderCode`):
+Identificador curto e legível de um Pedido mostrado ao Comprador (ex.: `TG-7K3Q9X`).
+_Avoid_: Número do pedido, protocolo
+
 **Reserva** (`Reservation`):
-Retenção temporária de estoque feita por um Pedido ainda não pago, que expira se o pagamento não chegar a tempo.
+Retenção temporária de estoque que um Pedido aguardando pagamento mantém, e que expira se o pagamento não chegar a tempo.
 _Avoid_: Bloqueio, hold, lock
 
 **Cobrança** (`Charge`):
@@ -40,11 +48,23 @@ _Avoid_: Pagamento, fatura, boleto
 Serviço que imita um provedor de pagamento Pix real: emite Cobranças e notifica a plataforma quando são pagas.
 _Avoid_: Mock, PSP, banco
 
+**Devolução** (`Refund`):
+Retorno, pelo Gateway, do valor de um Ingresso cancelado ao Comprador que o pagou.
+_Avoid_: Estorno, reembolso, chargeback
+
 ## Acesso
 
 **Ingresso** (`Ticket`):
 Direito de entrada de uma pessoa em um Evento, emitido após o pagamento do Pedido, com QR code próprio e uso único.
 _Avoid_: Bilhete, voucher, entrada
+
+**Titular** (`Holder`):
+Pessoa identificada opcionalmente (nome e CPF) como quem usará um Ingresso; pode diferir do Comprador.
+_Avoid_: Portador, participante, dono
+
+**Solicitação de Cancelamento** (`CancellationRequest`):
+Manifestação do Comprador de que quer cancelar um Ingresso, que só tem efeito quando aprovado por um Administrador.
+_Avoid_: Pedido de cancelamento, estorno
 
 **Check-in** (`CheckIn`):
 Validação de um Ingresso na entrada do Evento, que o marca como usado.
