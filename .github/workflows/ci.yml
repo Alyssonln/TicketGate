@@ -34,7 +34,11 @@ jobs:
         run: git diff --exit-code -- src/web/openapi
 
       # Integration tests start PostgreSQL with Testcontainers (Docker is available on the runner).
+      # Ryuk (Testcontainers' cleanup container) is pulled from Docker Hub, which rate-limits shared
+      # runner IPs; the runner is thrown away after the job, so there is nothing for it to clean up.
       - name: Test
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: dotnet test --solution TicketGate.slnx --configuration Release --no-build
 
   frontend:

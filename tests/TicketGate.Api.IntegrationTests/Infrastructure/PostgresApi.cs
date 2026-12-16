@@ -13,7 +13,10 @@ namespace TicketGate.Api.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class PostgresApi : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    // The official image through AWS's public mirror: Docker Hub rate-limits anonymous pulls by IP,
+    // and CI runners share IPs.
+    private readonly PostgreSqlContainer _database =
+        new PostgreSqlBuilder("public.ecr.aws/docker/library/postgres:17-alpine").Build();
     private Respawner? _respawner;
     private TicketGateApiFactory? _factory;
 
