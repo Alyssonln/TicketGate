@@ -305,6 +305,139 @@ function VariantB({ s, api }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Variante D — marketplace (estrutura inspirada em sites de revenda):  */
+/* busca + populares + lista por data → "Quantos ingressos?" → opções  */
+/* ordenadas por preço → checkout com faixa "reservado por mm:ss"       */
+/* ------------------------------------------------------------------ */
+const CAT = { e1: "Shows", e2: "Shows", e3: "Teatro & Comédia", e4: "Shows" };
+const MONTHS = { jan: "JAN", fev: "FEV", mar: "MAR", abr: "ABR", mai: "MAI" };
+function dateBlock(e) { const [wd, rest] = e.when.split(", "); const [d, m] = rest.split(" "); return { wd: wd.toUpperCase(), d, m: MONTHS[m] ?? m.toUpperCase(), time: e.when.split("· ")[1] }; }
+
+function VariantD({ s, api }) {
+  const [page, setPage] = useState({ name: "home" });
+  const [cat, setCat] = useState("Todos");
+  const [q, setQ] = useState("");
+  const [qtyModal, setQtyModal] = useState(false);
+  const [qty, setQty] = useState(null);
+  const [sort, setSort] = useState("price");
+  const [err, setErr] = useState(null);
+  const ev = s.events.find((e) => e.id === page.eventId);
+  const o = s.order; const cd = useCountdown(o?.expiresAt);
+  const go = (p) => { setErr(null); setPage(p); window.scrollTo(0, 0); };
+  const openEvent = (e) => { setQty(null); setQtyModal(!salesBadge(e) || e.sales === "open"); go({ name: "event", eventId: e.id }); };
+  const list = s.events.filter((e) => (cat === "Todos" || CAT[e.id] === cat) && e.name.toLowerCase().includes(q.toLowerCase()));
+
+  const pick = (t) => {
+    const r = api.createOrder(ev.id, { [t.id]: qty });
+    if (r.error === "PendingOrderExists") return go({ name: "checkout" });
+    if (r.error) return setErr({ ...r, typeName: t.name });
+    go({ name: "checkout" });
+  };
+
+  return <div className="min-h-screen bg-white">
+    <header className="border-b bg-white sticky top-0 z-30">
+      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-4">
+        <button onClick={() => go({ name: "home" })} className="text-xl font-black tracking-tight">ticket<span className="text-indigo-600">gate</span></button>
+        {page.name !== "home" && <input value={q} onChange={(e) => { setQ(e.target.value); go({ name: "home" }); }} placeholder="Busque por eventos, artistas, cidades…" className="hidden md:block flex-1 max-w-md rounded-full border bg-slate-50 px-4 py-1.5 text-sm" />}
+        <button onClick={() => go({ name: "mine" })} className="ml-auto text-sm">Meus ingressos ({s.tickets.length})</button>
+        <span className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs">AN</span></div></header>
+
+    {s.notice && <div className="max-w-6xl mx-auto px-4 mt-4"><div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-sm">{s.notice}</div></div>}
+
+    {page.name === "home" && <main className="max-w-6xl mx-auto px-4 py-6">
+      <div className="relative"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busque por eventos, artistas, cidades…" className="w-full rounded-full border-2 border-slate-200 focus:border-indigo-500 outline-none pl-11 pr-4 py-3" /></div>
+      <div className="flex justify-between mt-3 text-sm">
+        <button className="rounded-full border px-3 py-1">📍 Todas as cidades ▾</button><button className="rounded-full border px-3 py-1">📅 Todas as datas ▾</button></div>
+
+      <h2 className="text-xl font-bold mt-8 mb-3">Eventos populares</h2>
+      <div className="flex gap-4 overflow-x-auto pb-2 snap-x">{s.events.map((e) => {
+        const d = dateBlock(e);
+        return <button key={e.id} onClick={() => openEvent(e)} className="snap-start shrink-0 w-64 text-left">
+          <div className={`relative h-40 rounded-2xl bg-gradient-to-br ${e.color}`}><span className="absolute top-2 right-3 text-white text-lg">♡</span></div>
+          <div className="mt-2 font-semibold">{e.name}</div><div className="text-sm text-slate-500">{d.d} {d.m} · {e.city}</div></button>; })}</div>
+
+      <div className="flex gap-6 border-b mt-8">{["Todos", "Shows", "Esportes", "Teatro & Comédia"].map((c) =>
+        <button key={c} onClick={() => setCat(c)} className={`pb-2 text-sm ${cat === c ? "border-b-2 border-slate-900 font-semibold" : "text-slate-500"}`}>{c}</button>)}</div>
+      <h2 className="text-lg font-bold mt-6 mb-2">Próximos eventos</h2>
+      {!list.length && <p className="text-slate-500 py-6">Nenhum evento encontrado.</p>}
+      <div className="divide-y">{list.map((e) => { const d = dateBlock(e); const badge = salesBadge(e); const min = Math.min(...e.types.map((t) => t.price));
+        return <div key={e.id} className="flex items-center gap-4 py-4">
+          <div className="w-16 text-center rounded-lg border py-1"><div className="text-[10px] text-slate-500">{d.wd}</div><div className="text-2xl font-bold leading-none">{d.d}</div><div className="text-[10px] font-semibold text-indigo-600">{d.m}</div></div>
+          <div className="flex-1"><div className="font-semibold">{e.name}</div><div className="text-sm text-slate-500">{d.time} ({e.tz}) · {e.venue}, {e.city}</div>
+            {!badge && <div className="text-xs text-slate-500 mt-0.5">a partir de {brl(min)}</div>}</div>
+          {badge ? <span className="text-sm text-slate-400 w-40 text-right">{badge}</span>
+            : <button onClick={() => openEvent(e)} className="rounded-full bg-indigo-600 text-white text-sm px-4 py-2">Ver ingressos</button>}</div>; })}</div>
+    </main>}
+
+    {page.name === "event" && ev && <main>
+      <div className={`bg-gradient-to-br ${ev.color} text-white`}><div className="max-w-6xl mx-auto px-4 py-8">
+        <button onClick={() => go({ name: "home" })} className="text-sm opacity-80">← Voltar</button>
+        <h1 className="text-3xl font-black mt-2">{ev.name}</h1><p className="opacity-90">{ev.when} ({ev.tz}) · {ev.venue}, {ev.city}</p></div></div>
+      <div className="max-w-6xl mx-auto px-4 py-6">
+        {salesBadge(ev) && ev.sales !== "open" ? <div className="rounded-xl bg-slate-100 p-6 text-center">{salesBadge(ev)}</div> : <>
+          <div className="flex items-center gap-3 flex-wrap">
+            <button onClick={() => setQtyModal(true)} className="rounded-full border px-4 py-1.5 text-sm font-medium">{qty ? `${qty} ingresso${qty > 1 ? "s" : ""}` : "Quantidade"} ▾</button>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-full border px-3 py-1.5 text-sm"><option value="price">Menor preço</option><option value="-price">Maior preço</option></select>
+            <span className="text-sm text-slate-500 ml-auto">Limite de {ev.limit} por pessoa</span></div>
+          {err?.error === "StockUnavailable" && <div className="mt-4 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm"><b>{err.typeName}</b> acabou de ser reservado por outra pessoa — {Object.values(err.remaining)[0] === 0 ? "esgotado" : `restam só ${Object.values(err.remaining)[0]}`}. Escolha outra opção ou reduza a quantidade.</div>}
+          {err?.error === "LimitExceeded" && <div className="mt-4 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm">Limite de {err.limit} ingressos por pessoa.</div>}
+          <div className="mt-4 space-y-3">{[...ev.types].sort((a, b) => sort === "price" ? a.price - b.price : b.price - a.price).map((t) => {
+            const ok = qty && t.available >= qty; const so = t.available === 0;
+            return <button key={t.id} disabled={!ok} onClick={() => pick(t)} className="w-full flex items-center gap-4 rounded-2xl border p-4 text-left hover:border-indigo-500 hover:shadow disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:shadow-none">
+              <div className="flex-1"><div className="font-semibold">{t.name}</div>
+                <div className="text-xs mt-1">{so ? <span className="text-slate-500">Esgotado</span> : t.available <= 5 ? <span className="rounded bg-rose-100 text-rose-700 px-1.5 py-0.5">🔥 Restam só {t.available}</span> : <span className="text-emerald-700">Disponível</span>}
+                  {!so && qty && t.available < qty && <span className="ml-2 text-slate-500">indisponível para {qty}</span>}</div></div>
+              <div className="text-right"><div className="text-xl font-bold">{brl(t.price)}</div><div className="text-xs text-slate-500">{qty ? `${brl(t.price * qty)} no total` : "por ingresso"}</div></div></button>; })}</div></>}
+      </div>
+      {qtyModal && <div className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6">
+        <h3 className="text-xl font-bold">Quantos ingressos?</h3><p className="text-sm text-slate-500">Mostraremos só as opções disponíveis para essa quantidade.</p>
+        <div className="grid grid-cols-6 gap-2 mt-4">{Array.from({ length: ev.limit }, (_, i) => i + 1).map((n) =>
+          <button key={n} onClick={() => { setQty(n); setQtyModal(false); setErr(null); }} className={`rounded-xl border py-3 font-semibold hover:border-indigo-500 ${qty === n ? "bg-indigo-600 text-white" : ""}`}>{n}</button>)}</div></div></div>}
+    </main>}
+
+    {page.name === "checkout" && o && <main>
+      {o.status === "AwaitingPayment" && <div className={`sticky top-14 z-20 ${cd.ms < 15000 ? "bg-rose-600" : "bg-slate-900"} text-white text-center text-sm py-2`}>
+        ⏱ Seus ingressos estão reservados por <b className="font-mono">{cd.label}</b> — pague o Pix antes disso</div>}
+      <div className="max-w-6xl mx-auto px-4 py-8 grid md:grid-cols-3 gap-8">
+        <section className="md:col-span-2">
+          {o.status === "AwaitingPayment" && <>
+            <h1 className="text-2xl font-bold">Pagamento via Pix</h1>
+            <ol className="mt-4 space-y-2 text-sm text-slate-600 list-decimal ml-5"><li>Abra o app do seu banco e escolha Pix → ler QR code</li><li>Escaneie o código ou use o copia e cola</li><li>Esta página atualiza sozinha quando o pagamento for confirmado</li></ol>
+            <div className="mt-6 flex flex-col md:flex-row gap-6 items-center rounded-2xl border p-6">
+              <FakeQR seed={o.copiaECola} size={200} />
+              <div className="flex-1 w-full"><label className="text-xs text-slate-500">Pix copia e cola</label>
+                <div className="flex gap-2 mt-1"><input readOnly value={o.copiaECola} className="flex-1 border rounded-lg px-2 py-2 text-xs" /><button className="rounded-lg border px-3 text-sm">Copiar</button></div>
+                <button onClick={api.pay} className="mt-4 w-full rounded-full bg-emerald-600 text-white py-3 font-semibold">Simular pagamento (demo)</button>
+                <button onClick={api.cancel} className="mt-2 w-full text-sm text-slate-500 underline">Cancelar e liberar ingressos</button></div></div></>}
+          {o.status === "Paid" && <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-8 text-center">
+            <div className="text-5xl">✅</div><h1 className="text-2xl font-bold mt-2">Pagamento confirmado!</h1><p className="text-slate-600">Pedido {o.code}. Enviamos a confirmação para o seu e-mail.</p>
+            <button onClick={() => { api.clearOrder(); go({ name: "mine" }); }} className="mt-4 rounded-full bg-indigo-600 text-white px-6 py-3">Ver meus ingressos</button></div>}
+          {o.status === "Expired" && <div className="rounded-2xl bg-slate-100 p-8 text-center"><div className="text-5xl">⌛</div><h1 className="text-2xl font-bold mt-2">O tempo da reserva acabou</h1>
+            <p className="text-slate-600">Os ingressos voltaram para a venda. Ainda pode haver disponibilidade.</p>
+            <button onClick={() => { const id = o.eventId; api.clearOrder(); openEvent(s.events.find((e) => e.id === id)); }} className="mt-4 rounded-full bg-indigo-600 text-white px-6 py-3">Ver ingressos de novo</button></div>}
+          {o.status === "Cancelled" && <div className="rounded-2xl bg-slate-100 p-8 text-center"><h1 className="text-xl font-bold">Pedido cancelado</h1>
+            <button onClick={() => { api.clearOrder(); go({ name: "home" }); }} className="mt-3 underline">Voltar ao início</button></div>}
+        </section>
+        <aside className="rounded-2xl border p-5 h-fit"><div className="text-xs text-slate-500">Pedido {o.code}</div><div className="font-bold mt-1">{o.eventName}</div>
+          <div className="mt-3 space-y-1 text-sm">{o.items.map((i) => <div key={i.typeId} className="flex justify-between"><span>{i.qty}× {i.name}</span><span>{brl(i.qty * i.unit)}</span></div>)}</div>
+          <div className="border-t mt-3 pt-3 flex justify-between font-bold"><span>Total</span><span>{brl(o.total)}</span></div>
+          <div className="mt-3 text-xs text-slate-500">Sem taxas escondidas. Ingressos emitidos na hora após o pagamento.</div></aside>
+      </div></main>}
+
+    {page.name === "mine" && <main className="max-w-6xl mx-auto px-4 py-8">
+      <h1 className="text-2xl font-bold mb-4">Meus ingressos</h1>
+      {!s.tickets.length && <p className="text-slate-500">Você ainda não tem ingressos.</p>}
+      <div className="space-y-3">{s.tickets.map((t) => <div key={t.id} className="flex items-center gap-4 rounded-2xl border p-4">
+        <FakeQR seed={t.token} size={96} />
+        <div className="flex-1"><div className="font-semibold">{t.eventName}</div><div className="text-sm text-slate-500">{t.type} · Pedido {t.orderCode}</div>
+          <span className="inline-block mt-1 text-xs rounded bg-emerald-100 text-emerald-700 px-1.5">{statusPt[t.status]}</span></div>
+        <div className="text-sm text-right space-y-1"><div><u>Titular: {t.holder ?? "adicionar"}</u></div><div><u>Gerar novo QR</u></div><div className="text-rose-600"><u>Solicitar cancelamento</u></div></div></div>)}</div>
+    </main>}
+  </div>;
+}
+
+/* ------------------------------------------------------------------ */
 /* Variante C — wizard mobile-first em passos com anel de tempo         */
 /* ------------------------------------------------------------------ */
 function VariantC({ s, api }) {
@@ -395,7 +528,7 @@ function ScenarioPanel({ s, api }) {
       </div>}</div></div>;
 }
 
-const VARIANTS = [ ["A", "Páginas clássicas", VariantA], ["B", "Agenda + gaveta", VariantB], ["C", "Wizard mobile", VariantC] ];
+const VARIANTS = [ ["A", "Páginas clássicas", VariantA], ["B", "Agenda + gaveta", VariantB], ["C", "Wizard mobile", VariantC], ["D", "Marketplace", VariantD] ];
 function PrototypeSwitcher({ current, onChange }) {
   const i = VARIANTS.findIndex(([k]) => k === current);
   const go = (d) => onChange(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length][0]);
