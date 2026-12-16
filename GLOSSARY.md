@@ -48,6 +48,10 @@ _Avoid_: Pagamento, fatura, boleto
 Serviço que imita um provedor de pagamento Pix real: emite Cobranças e notifica a plataforma quando são pagas.
 _Avoid_: Mock, PSP, banco
 
+**Banco Simulado** (`FakeBank`):
+Página do Gateway Pix Simulado que faz o papel do app do banco do Comprador, onde uma Cobrança é paga na demonstração.
+_Avoid_: Simulador, checkout, app do banco
+
 **Devolução** (`Refund`):
 Retorno, pelo Gateway, do valor de um Ingresso cancelado ao Comprador que o pagou.
 _Avoid_: Estorno, reembolso, chargeback
