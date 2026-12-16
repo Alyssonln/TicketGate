@@ -12,6 +12,10 @@ _Avoid_: Organizador, produtor, dono do evento
 Pessoa com conta na plataforma que faz Pedidos e possui Ingressos.
 _Avoid_: Cliente, usuário, consumidor
 
+**Visitante** (`DemoVisitor`):
+Comprador criado na hora para quem experimenta a demonstração, já com histórico fictício, e apagado no reinício diário.
+_Avoid_: Convidado, guest, usuário de teste
+
 ## Catálogo
 
 **Evento** (`Event`):
