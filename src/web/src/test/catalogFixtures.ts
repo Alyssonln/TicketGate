@@ -20,6 +20,7 @@ export function anEventSummary(overrides: Partial<EventSummary> = {}): EventSumm
     salesStatus: 'Open',
     lowestPrice: 90,
     availableTickets: 300,
+    coverImageId: null,
     ...overrides,
   };
 }
@@ -45,6 +46,7 @@ export function anEventDetails(overrides: Partial<EventDetails> = {}): EventDeta
     description: 'Uma noite inteira de pop e MPB.',
     purchaseLimit: 6,
     ticketTypes: [aTicketType()],
+    coverImageId: null,
     ...overrides,
   };
 }

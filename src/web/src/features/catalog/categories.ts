@@ -4,7 +4,7 @@ export interface CategoryInfo {
   label: string;
   /** Used in the URL: /?categoria=esportes */
   slug: string;
-  /** Stands in for the cover image until Events have one. */
+  /** Shown on the cover's colour block, under the image. */
   glyph: string;
 }
 

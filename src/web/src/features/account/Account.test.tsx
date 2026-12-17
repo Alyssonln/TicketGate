@@ -201,7 +201,7 @@ describe('the admin area', () => {
 
     renderWithProviders(<App />, { route: '/admin' });
 
-    expect(await screen.findByRole('heading', { name: 'Painel do Administrador' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Eventos' })).toBeInTheDocument();
     const rows = await screen.findAllByRole('row');
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Evento') as string,

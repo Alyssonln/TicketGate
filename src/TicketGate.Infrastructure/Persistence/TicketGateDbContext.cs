@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using TicketGate.Application.Auditing;
 using TicketGate.Domain.Events;
 using TicketGate.Infrastructure.Identity;
+using TicketGate.Infrastructure.Images;
 
 namespace TicketGate.Infrastructure.Persistence;
 
@@ -14,6 +16,10 @@ public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> op
     public const string ConnectionStringName = "ticketgate";
 
     public DbSet<Event> Events => Set<Event>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    internal DbSet<ImageRecord> Images => Set<ImageRecord>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

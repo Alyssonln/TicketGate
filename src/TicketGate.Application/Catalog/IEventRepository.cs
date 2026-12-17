@@ -14,6 +14,12 @@ public interface IEventRepository
 
     /// <summary>The Event with this id if it is published (ended or not); drafts are never shown to Buyers.</summary>
     Task<Event?> FindPublishedAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The Event with this id, drafts included, with its Ticket Types; changes to it are saved by the unit of work.</summary>
+    Task<Event?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Saves a new Event with the unit of work.</summary>
+    void Add(Event newEvent);
 }
 
 /// <summary>

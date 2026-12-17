@@ -22,3 +22,189 @@ export const ListAdminEventsResponseItem = zod.object({
 })
 export const ListAdminEventsResponse = zod.array(ListAdminEventsResponseItem)
 
+/**
+ * @summary Creates a draft Event with its Ticket Types. It is not shown to Buyers until published.
+ */
+export const createAdminEventBodyNameMax = 200;
+
+export const createAdminEventBodyDescriptionMax = 5000;
+
+export const createAdminEventBodyVenueMax = 200;
+
+export const createAdminEventBodyCityMax = 100;
+
+export const createAdminEventBodyStateMin = 2;
+export const createAdminEventBodyStateMax = 2;
+
+export const createAdminEventBodyTimeZoneMax = 64;
+
+export const createAdminEventBodyPurchaseLimitMin = 1;
+export const createAdminEventBodyPurchaseLimitMax = 100;
+
+export const createAdminEventBodyTicketTypesItemNameMax = 100;
+
+export const createAdminEventBodyTicketTypesItemPriceMin = 0;
+export const createAdminEventBodyTicketTypesItemPriceMax = 99999999;
+
+export const createAdminEventBodyTicketTypesItemCapacityMin = 1;
+export const createAdminEventBodyTicketTypesItemCapacityMax = 1000000;
+
+export const createAdminEventBodyTicketTypesMax = 20;
+
+
+
+export const CreateAdminEventBody = zod.object({
+  "name": zod.string().max(createAdminEventBodyNameMax).describe('The Event\'s name.'),
+  "description": zod.string().max(createAdminEventBodyDescriptionMax).nullable().describe('Plain text; line breaks are kept.'),
+  "category": zod.enum(['Shows', 'Sports', 'TheaterAndComedy']).describe('One of the fixed categories.'),
+  "venue": zod.string().max(createAdminEventBodyVenueMax).describe('Where it happens.'),
+  "city": zod.string().max(createAdminEventBodyCityMax).describe('The venue\'s city.'),
+  "state": zod.string().min(createAdminEventBodyStateMin).max(createAdminEventBodyStateMax).describe('The venue\'s state (UF), e.g. SP.'),
+  "timeZone": zod.string().max(createAdminEventBodyTimeZoneMax).describe('The venue\'s IANA time zone, one of Brazil\'s (e.g. America/Sao_Paulo).'),
+  "startsAt": zod.iso.datetime({"offset":true}).describe('When it starts, at the venue.'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends, at the venue; after the start.'),
+  "salesStartAt": zod.iso.datetime({"offset":true}).nullable().describe('When sales open, at the venue; empty to open them as soon as it is published.'),
+  "salesEndAt": zod.iso.datetime({"offset":true}).nullable().describe('When sales close, at the venue; empty to close them at the start, at the latest at the end.'),
+  "purchaseLimit": zod.int().min(createAdminEventBodyPurchaseLimitMin).max(createAdminEventBodyPurchaseLimitMax).nullable().describe('How many Tickets one Buyer may hold; 6 when empty.'),
+  "ticketTypes": zod.array(zod.object({
+  "id": zod.uuid().nullable().describe('Empty for a new Ticket Type; the id of an existing one to update it.'),
+  "name": zod.string().max(createAdminEventBodyTicketTypesItemNameMax).describe('E.g. Pista, VIP, Meia.'),
+  "price": zod.number().min(createAdminEventBodyTicketTypesItemPriceMin).max(createAdminEventBodyTicketTypesItemPriceMax).describe('In reais, with at most two decimal places.'),
+  "capacity": zod.int().min(createAdminEventBodyTicketTypesItemCapacityMin).max(createAdminEventBodyTicketTypesItemCapacityMax).describe('How many Tickets of this type exist.')
+}).describe('A Ticket Type in the form.')).max(createAdminEventBodyTicketTypesMax).describe('The Ticket Types the Event will have: new ones without an id, existing ones with theirs.')
+}).describe('The Administrator\'s Event form. Dates and times are typed as the venue\'s clock shows them, without an offset\n(e.g. `2027-03-20T21:00:00`); string EventFormRequest.TimeZone (an IANA zone of Brazil) turns them into instants.')
+
+export const CreateAdminEventResponse = zod.object({
+  "id": zod.uuid()
+}).describe('The id of the Event just created.')
+
+/**
+ * @summary An Event as its form edits it, with what it still lacks to be published.
+ */
+export const GetAdminEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetAdminEventResponse = zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "category": zod.enum(['Shows', 'Sports', 'TheaterAndComedy']),
+  "venue": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "timeZone": zod.string(),
+  "startsAt": zod.iso.datetime({"offset":true}),
+  "endsAt": zod.iso.datetime({"offset":true}),
+  "salesStartAt": zod.iso.datetime({"offset":true}).nullable(),
+  "salesEndAt": zod.iso.datetime({"offset":true}),
+  "purchaseLimit": zod.int(),
+  "status": zod.enum(['Draft', 'Published']),
+  "coverImageId": zod.uuid().nullable(),
+  "missingForPublication": zod.array(zod.enum(['TicketType', 'Cover'])),
+  "ticketTypes": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "price": zod.number(),
+  "capacity": zod.int(),
+  "available": zod.int()
+}))
+})
+
+/**
+ * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
+(no id) added, missing ones removed.
+ */
+export const UpdateAdminEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateAdminEventBodyNameMax = 200;
+
+export const updateAdminEventBodyDescriptionMax = 5000;
+
+export const updateAdminEventBodyVenueMax = 200;
+
+export const updateAdminEventBodyCityMax = 100;
+
+export const updateAdminEventBodyStateMin = 2;
+export const updateAdminEventBodyStateMax = 2;
+
+export const updateAdminEventBodyTimeZoneMax = 64;
+
+export const updateAdminEventBodyPurchaseLimitMin = 1;
+export const updateAdminEventBodyPurchaseLimitMax = 100;
+
+export const updateAdminEventBodyTicketTypesItemNameMax = 100;
+
+export const updateAdminEventBodyTicketTypesItemPriceMin = 0;
+export const updateAdminEventBodyTicketTypesItemPriceMax = 99999999;
+
+export const updateAdminEventBodyTicketTypesItemCapacityMin = 1;
+export const updateAdminEventBodyTicketTypesItemCapacityMax = 1000000;
+
+export const updateAdminEventBodyTicketTypesMax = 20;
+
+
+
+export const UpdateAdminEventBody = zod.object({
+  "name": zod.string().max(updateAdminEventBodyNameMax).describe('The Event\'s name.'),
+  "description": zod.string().max(updateAdminEventBodyDescriptionMax).nullable().describe('Plain text; line breaks are kept.'),
+  "category": zod.enum(['Shows', 'Sports', 'TheaterAndComedy']).describe('One of the fixed categories.'),
+  "venue": zod.string().max(updateAdminEventBodyVenueMax).describe('Where it happens.'),
+  "city": zod.string().max(updateAdminEventBodyCityMax).describe('The venue\'s city.'),
+  "state": zod.string().min(updateAdminEventBodyStateMin).max(updateAdminEventBodyStateMax).describe('The venue\'s state (UF), e.g. SP.'),
+  "timeZone": zod.string().max(updateAdminEventBodyTimeZoneMax).describe('The venue\'s IANA time zone, one of Brazil\'s (e.g. America/Sao_Paulo).'),
+  "startsAt": zod.iso.datetime({"offset":true}).describe('When it starts, at the venue.'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends, at the venue; after the start.'),
+  "salesStartAt": zod.iso.datetime({"offset":true}).nullable().describe('When sales open, at the venue; empty to open them as soon as it is published.'),
+  "salesEndAt": zod.iso.datetime({"offset":true}).nullable().describe('When sales close, at the venue; empty to close them at the start, at the latest at the end.'),
+  "purchaseLimit": zod.int().min(updateAdminEventBodyPurchaseLimitMin).max(updateAdminEventBodyPurchaseLimitMax).nullable().describe('How many Tickets one Buyer may hold; 6 when empty.'),
+  "ticketTypes": zod.array(zod.object({
+  "id": zod.uuid().nullable().describe('Empty for a new Ticket Type; the id of an existing one to update it.'),
+  "name": zod.string().max(updateAdminEventBodyTicketTypesItemNameMax).describe('E.g. Pista, VIP, Meia.'),
+  "price": zod.number().min(updateAdminEventBodyTicketTypesItemPriceMin).max(updateAdminEventBodyTicketTypesItemPriceMax).describe('In reais, with at most two decimal places.'),
+  "capacity": zod.int().min(updateAdminEventBodyTicketTypesItemCapacityMin).max(updateAdminEventBodyTicketTypesItemCapacityMax).describe('How many Tickets of this type exist.')
+}).describe('A Ticket Type in the form.')).max(updateAdminEventBodyTicketTypesMax).describe('The Ticket Types the Event will have: new ones without an id, existing ones with theirs.')
+}).describe('The Administrator\'s Event form. Dates and times are typed as the venue\'s clock shows them, without an offset\n(e.g. `2027-03-20T21:00:00`); string EventFormRequest.TimeZone (an IANA zone of Brazil) turns them into instants.')
+
+export const UpdateAdminEventResponse = zod.void()
+
+/**
+ * @summary Uploads the cover: a JPEG, PNG or WebP of up to 2 MB, in the `file` field. It replaces the previous one.
+ */
+export const UploadAdminEventCoverParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const UploadAdminEventCoverBody = zod.object({
+  "file": zod.instanceof(Blob).optional()
+})
+
+export const UploadAdminEventCoverResponse = zod.void()
+
+/**
+ * @summary Publishes the Event: it appears in the catalog. Needs at least one Ticket Type and a cover; publishing an
+Event that is already published changes nothing.
+ */
+export const PublishAdminEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PublishAdminEventResponse = zod.void()
+
+/**
+ * @summary The audit trail of the Event: who did what, and when, oldest first.
+ */
+export const GetAdminEventHistoryParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetAdminEventHistoryResponseItem = zod.object({
+  "at": zod.iso.datetime({"offset":true}),
+  "action": zod.string(),
+  "actorId": zod.uuid(),
+  "actorName": zod.string()
+})
+export const GetAdminEventHistoryResponse = zod.array(GetAdminEventHistoryResponseItem)
+

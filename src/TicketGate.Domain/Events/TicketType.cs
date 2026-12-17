@@ -11,6 +11,33 @@ public sealed class TicketType
 
     internal TicketType(Guid id, string name, Money price, int capacity)
     {
+        EnsureValid(name, capacity);
+
+        Id = id;
+        Name = name.Trim();
+        Price = price;
+        Capacity = capacity;
+        Available = capacity;
+    }
+
+    internal void Update(string name, Money price, int capacity)
+    {
+        EnsureValid(name, capacity);
+
+        var available = Available + (capacity - Capacity);
+        if (available < 0)
+        {
+            throw new DomainException("The capacity cannot drop below the Tickets already taken.");
+        }
+
+        Name = name.Trim();
+        Price = price;
+        Capacity = capacity;
+        Available = available;
+    }
+
+    private static void EnsureValid(string name, int capacity)
+    {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new DomainException("A Ticket Type needs a name.");
@@ -20,12 +47,6 @@ public sealed class TicketType
         {
             throw new DomainException("A Ticket Type needs a positive capacity.");
         }
-
-        Id = id;
-        Name = name.Trim();
-        Price = price;
-        Capacity = capacity;
-        Available = capacity;
     }
 
     public Guid Id { get; private set; }

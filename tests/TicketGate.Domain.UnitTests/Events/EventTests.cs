@@ -79,6 +79,23 @@ public sealed class EventTests
     }
 
     [Fact]
+    public void Publishing_needs_a_cover_image()
+    {
+        var @event = AnEvent.Build(withCover: false);
+
+        Should.Throw<DomainException>(@event.Publish);
+        @event.MissingForPublication.ShouldBe([PublicationRequirement.Cover]);
+    }
+
+    [Fact]
+    public void A_bare_draft_lists_everything_missing_for_publication()
+    {
+        var @event = Create();
+
+        @event.MissingForPublication.ShouldBe([PublicationRequirement.TicketType, PublicationRequirement.Cover]);
+    }
+
+    [Fact]
     public void A_published_event_is_shown_to_buyers()
     {
         var @event = AnEvent.Build();
@@ -86,6 +103,86 @@ public sealed class EventTests
         @event.Publish();
 
         @event.Status.ShouldBe(EventStatus.Published);
+    }
+
+    [Fact]
+    public void Editing_replaces_the_details_and_keeps_the_status()
+    {
+        var @event = AnEvent.Build();
+        @event.Publish();
+        var schedule = EventSchedule.Create("America/Manaus", Now.AddDays(10), Now.AddDays(10).AddHours(2));
+
+        @event.UpdateDetails(
+            "  Jazz no Rio Negro ",
+            "Quarteto Igarapé.",
+            EventCategory.TheaterAndComedy,
+            new EventVenue("Teatro Amazonas", "Manaus", "AM"),
+            schedule,
+            4);
+
+        @event.Name.ShouldBe("Jazz no Rio Negro");
+        @event.Description.ShouldBe("Quarteto Igarapé.");
+        @event.Category.ShouldBe(EventCategory.TheaterAndComedy);
+        @event.Venue.ShouldBe(new EventVenue("Teatro Amazonas", "Manaus", "AM"));
+        @event.Schedule.ShouldBeSameAs(schedule);
+        @event.PurchaseLimit.ShouldBe(4);
+        @event.Status.ShouldBe(EventStatus.Published);
+    }
+
+    [Fact]
+    public void Editing_checks_the_same_rules_as_creating()
+    {
+        var @event = AnEvent.Build();
+
+        Should.Throw<DomainException>(() => @event.UpdateDetails(
+            "Festival", "", EventCategory.Shows, new EventVenue("Arena", "Cidade", "XX"), @event.Schedule, 6));
+        Should.Throw<DomainException>(() => @event.UpdateDetails(
+            "Festival", "", EventCategory.Shows, @event.Venue, @event.Schedule, 0));
+        @event.Name.ShouldBe("Festival Aurora");
+    }
+
+    [Fact]
+    public void Changing_a_ticket_types_capacity_moves_what_is_available_by_the_same_amount()
+    {
+        var @event = AnEvent.Build(ticketTypes: [("Pista", 180m, 100)]);
+        var pista = @event.TicketTypes[0];
+
+        @event.UpdateTicketType(pista.Id, " Pista Premium ", Money.Brl(200), 120);
+
+        pista.Name.ShouldBe("Pista Premium");
+        pista.Price.ShouldBe(Money.Brl(200));
+        pista.Capacity.ShouldBe(120);
+        pista.Available.ShouldBe(120);
+    }
+
+    [Fact]
+    public void Updating_a_ticket_type_of_another_event_is_refused()
+    {
+        var @event = AnEvent.Build();
+
+        Should.Throw<DomainException>(() => @event.UpdateTicketType(Guid.CreateVersion7(), "VIP", Money.Brl(1), 1));
+    }
+
+    [Fact]
+    public void A_draft_can_lose_all_its_ticket_types()
+    {
+        var @event = AnEvent.Build(ticketTypes: [("Pista", 180m, 100)]);
+
+        @event.RemoveTicketType(@event.TicketTypes[0].Id);
+
+        @event.TicketTypes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_published_event_keeps_at_least_one_ticket_type()
+    {
+        var @event = AnEvent.Build(ticketTypes: [("Pista", 180m, 100), ("VIP", 420m, 10)]);
+        @event.Publish();
+
+        @event.RemoveTicketType(@event.TicketTypes[1].Id);
+
+        Should.Throw<DomainException>(() => @event.RemoveTicketType(@event.TicketTypes[0].Id));
+        @event.TicketTypes.Count.ShouldBe(1);
     }
 
     [Fact]

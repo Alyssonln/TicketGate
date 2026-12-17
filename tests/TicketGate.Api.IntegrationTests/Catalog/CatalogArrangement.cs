@@ -8,8 +8,8 @@ using TicketGate.Infrastructure.Persistence;
 namespace TicketGate.Api.IntegrationTests.Catalog;
 
 /// <summary>
-/// Puts Events in the database the way the Administrator will (through the domain), until the Admin API exists.
-/// Stock changes go through SQL, as Orders will (ADR 0002).
+/// Puts Events in the database through the domain, quicker than the Admin API for catalog tests (whose subject is
+/// the catalog, not how Events are made). Stock changes go through SQL, as Orders will (ADR 0002).
 /// </summary>
 internal sealed class CatalogArrangement(TicketGateApiFactory api)
 {
@@ -48,6 +48,8 @@ internal sealed class CatalogArrangement(TicketGateApiFactory api)
 
         if (published)
         {
+            // The image itself is not stored: the catalog only hands out its id.
+            @event.SetCover(Guid.CreateVersion7());
             @event.Publish();
         }
 

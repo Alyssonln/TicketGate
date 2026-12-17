@@ -10,18 +10,27 @@ import {
 } from 'msw';
 import type {
   HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import type {
-  AdminEventListItem
+  AdminEventDetails,
+  AdminEventListItem,
+  AuditEntryView,
+  CreatedEventResponse,
+  EventFormRequest,
+  UploadAdminEventCoverBody
 } from '../model';
 
 import {
+  getCreateAdminEventResponseMock,
+  getGetAdminEventHistoryResponseMock,
+  getGetAdminEventResponseMock,
   getListAdminEventsResponseMock
 } from './admin-events.faker';
 
-export { getListAdminEventsResponseMock } from './admin-events.faker';
+export { getListAdminEventsResponseMock, getCreateAdminEventResponseMock, getGetAdminEventResponseMock, getGetAdminEventHistoryResponseMock } from './admin-events.faker';
 
 
 export const getListAdminEventsMockHandler = (overrideResponse?: AdminEventListItem[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AdminEventListItem[]> | AdminEventListItem[]), options?: RequestHandlerOptions) => {
@@ -35,6 +44,78 @@ export const getListAdminEventsMockHandler = (overrideResponse?: AdminEventListI
       })
   }, options)
 }
+
+export const getCreateAdminEventMockHandler = (overrideResponse?: CreatedEventResponse | ((info: Parameters<HttpResponseResolver<PathParams, EventFormRequest>>[0]) => Promise<CreatedEventResponse> | CreatedEventResponse), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EventFormRequest>('*/api/admin/events', async (info: Parameters<HttpResponseResolver<PathParams, EventFormRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateAdminEventResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getGetAdminEventMockHandler = (overrideResponse?: AdminEventDetails | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AdminEventDetails> | AdminEventDetails), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/admin/events/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAdminEventResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateAdminEventMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, EventFormRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, EventFormRequest>('*/api/admin/events/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, EventFormRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getUploadAdminEventCoverMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, UploadAdminEventCoverBody>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, UploadAdminEventCoverBody>('*/api/admin/events/:id/cover', async (info: Parameters<HttpResponseResolver<{ id: string }, UploadAdminEventCoverBody>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getPublishAdminEventMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/admin/events/:id/publish', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getGetAdminEventHistoryMockHandler = (overrideResponse?: AuditEntryView[] | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AuditEntryView[]> | AuditEntryView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/admin/events/:id/history', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAdminEventHistoryResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getAdminEventsMock = () => [
-  getListAdminEventsMockHandler()
+  getListAdminEventsMockHandler(),
+  getCreateAdminEventMockHandler(),
+  getGetAdminEventMockHandler(),
+  getUpdateAdminEventMockHandler(),
+  getUploadAdminEventCoverMockHandler(),
+  getPublishAdminEventMockHandler(),
+  getGetAdminEventHistoryMockHandler()
 ]

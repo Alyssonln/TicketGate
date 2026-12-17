@@ -23,4 +23,6 @@ export interface EventSummary {
   /** @nullable */
   lowestPrice: number | null;
   availableTickets: number;
+  /** @nullable */
+  coverImageId: string | null;
 }

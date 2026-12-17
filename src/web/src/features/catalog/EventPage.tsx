@@ -82,7 +82,13 @@ function EventView({ event }: { event: EventDetails }) {
           {event.description && <p className="mt-5 whitespace-pre-line">{event.description}</p>}
           <p className="mt-5 text-sm font-semibold">Limite de {event.purchaseLimit} ingressos por pessoa</p>
         </div>
-        <EventCover eventId={event.id} category={event.category} className="min-h-56 md:col-span-2" />
+        <EventCover
+          eventId={event.id}
+          category={event.category}
+          coverImageId={event.coverImageId}
+          alt={`Capa de ${event.name}`}
+          className="min-h-56 md:col-span-2"
+        />
       </article>
 
       <section className="mt-10">

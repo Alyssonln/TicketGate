@@ -13,6 +13,7 @@ internal static class AnEvent
         DateTimeOffset? salesStartAt = null,
         DateTimeOffset? salesEndAt = null,
         string timeZoneId = "America/Sao_Paulo",
+        bool withCover = true,
         params (string Name, decimal Price, int Capacity)[] ticketTypes)
     {
         var start = startsAt ?? DefaultStart;
@@ -28,6 +29,11 @@ internal static class AnEvent
         foreach (var (name, price, capacity) in ticketTypes.Length > 0 ? ticketTypes : [("Pista", 180m, 100)])
         {
             @event.AddTicketType(name, Money.Brl(price), capacity, start.AddDays(-60));
+        }
+
+        if (withCover)
+        {
+            @event.SetCover(Guid.CreateVersion7());
         }
 
         return @event;

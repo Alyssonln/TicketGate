@@ -5,23 +5,33 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  AdminEventDetails,
   AdminEventListItem,
-  ProblemDetails
+  AuditEntryView,
+  CreatedEventResponse,
+  EventFormRequest,
+  ProblemDetails,
+  UploadAdminEventCoverBody,
+  ValidationProblemDetails
 } from '../model';
 
 import { apiFetch } from '../../apiFetch';
@@ -29,6 +39,26 @@ import { apiFetch } from '../../apiFetch';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -162,6 +192,695 @@ export function useListAdminEvents<TData = Awaited<ReturnType<typeof listAdminEv
   const queryOptions = getListAdminEventsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAdminEvents>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type createAdminEventResponse201 = {
+  data: CreatedEventResponse
+  status: 201
+}
+
+export type createAdminEventResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type createAdminEventResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type createAdminEventResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type createAdminEventResponseSuccess = (createAdminEventResponse201) & {
+  headers: Headers;
+};
+export type createAdminEventResponseError = (createAdminEventResponse400 | createAdminEventResponse401 | createAdminEventResponse403) & {
+  headers: Headers;
+};
+
+export type createAdminEventResponse = (createAdminEventResponseSuccess | createAdminEventResponseError)
+
+export const getCreateAdminEventUrl = () => {
+
+
+
+
+  return `/api/admin/events`
+}
+
+/**
+ * @summary Creates a draft Event with its Ticket Types. It is not shown to Buyers until published.
+ */
+export const createAdminEvent = async (eventFormRequest: EventFormRequest, options?: Parameters<typeof apiFetch>[1]): Promise<createAdminEventResponse> => {
+
+  return apiFetch<createAdminEventResponse>(getCreateAdminEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(eventFormRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminEventMutationKey = () => ['createAdminEvent'] as const;
+
+export const getCreateAdminEventMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminEvent>>, TError,CreateAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminEvent>>, TError,CreateAdminEventMutationVariables, TContext> => {
+
+const mutationKey = getCreateAdminEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminEvent>>, CreateAdminEventMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminEventMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminEvent>>>
+    export type CreateAdminEventMutationBody = EventFormRequest
+    export type CreateAdminEventMutationError = ValidationProblemDetails | ProblemDetails
+    export type CreateAdminEventMutationVariables = {data: EventFormRequest}
+
+    /** @summary Creates a draft Event with its Ticket Types. It is not shown to Buyers until published. */
+export const useCreateAdminEvent = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminEvent>>, TError,CreateAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminEvent>>,
+        TError,
+        CreateAdminEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAdminEventMutationOptions(options), queryClient);
+    }
+    export type getAdminEventResponse200 = {
+  data: AdminEventDetails
+  status: 200
+}
+
+export type getAdminEventResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type getAdminEventResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type getAdminEventResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type getAdminEventResponseSuccess = (getAdminEventResponse200) & {
+  headers: Headers;
+};
+export type getAdminEventResponseError = (getAdminEventResponse401 | getAdminEventResponse403 | getAdminEventResponse404) & {
+  headers: Headers;
+};
+
+export type getAdminEventResponse = (getAdminEventResponseSuccess | getAdminEventResponseError)
+
+export const getGetAdminEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}`
+}
+
+/**
+ * @summary An Event as its form edits it, with what it still lacks to be published.
+ */
+export const getAdminEvent = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAdminEventResponse> => {
+
+  return apiFetch<getAdminEventResponse>(getGetAdminEventUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminEventQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/admin/events/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAdminEvent>>, ProblemDetails>;
+    }
+
+
+export const getGetAdminEventQueryOptions = <TData = Awaited<ReturnType<typeof getAdminEvent>>, TError = ProblemDetails>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminEventQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminEvent>>> = ({ signal }) => getAdminEvent(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> }
+}
+
+export type GetAdminEventQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminEvent>>>
+export type GetAdminEventQueryError = ProblemDetails
+
+
+/** @summary An Event as its form edits it, with what it still lacks to be published. */
+export function useGetAdminEvent<TData = Awaited<ReturnType<typeof getAdminEvent>>, TError = ProblemDetails>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> }
+/** @summary An Event as its form edits it, with what it still lacks to be published. */
+export function useGetAdminEvent<TData = Awaited<ReturnType<typeof getAdminEvent>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> }
+/** @summary An Event as its form edits it, with what it still lacks to be published. */
+export function useGetAdminEvent<TData = Awaited<ReturnType<typeof getAdminEvent>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> }
+/** @summary An Event as its form edits it, with what it still lacks to be published. */
+export function useGetAdminEvent<TData = Awaited<ReturnType<typeof getAdminEvent>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> } {
+
+  const queryOptions = getGetAdminEventQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEvent>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type updateAdminEventResponse204 = {
+  data: void
+  status: 204
+}
+
+export type updateAdminEventResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type updateAdminEventResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type updateAdminEventResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type updateAdminEventResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type updateAdminEventResponseSuccess = (updateAdminEventResponse204) & {
+  headers: Headers;
+};
+export type updateAdminEventResponseError = (updateAdminEventResponse400 | updateAdminEventResponse401 | updateAdminEventResponse403 | updateAdminEventResponse404) & {
+  headers: Headers;
+};
+
+export type updateAdminEventResponse = (updateAdminEventResponseSuccess | updateAdminEventResponseError)
+
+export const getUpdateAdminEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}`
+}
+
+/**
+ * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
+(no id) added, missing ones removed.
+ */
+export const updateAdminEvent = async (id: string,
+    eventFormRequest: EventFormRequest, options?: Parameters<typeof apiFetch>[1]): Promise<updateAdminEventResponse> => {
+
+  return apiFetch<updateAdminEventResponse>(getUpdateAdminEventUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(eventFormRequest)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminEventMutationKey = () => ['updateAdminEvent'] as const;
+
+export const getUpdateAdminEventMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminEvent>>, TError,UpdateAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminEvent>>, TError,UpdateAdminEventMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminEvent>>, UpdateAdminEventMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAdminEvent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminEventMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminEvent>>>
+    export type UpdateAdminEventMutationBody = EventFormRequest
+    export type UpdateAdminEventMutationError = ValidationProblemDetails | ProblemDetails
+    export type UpdateAdminEventMutationVariables = {id: string;data: EventFormRequest}
+
+    /**
+ * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
+(no id) added, missing ones removed.
+ */
+export const useUpdateAdminEvent = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminEvent>>, TError,UpdateAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminEvent>>,
+        TError,
+        UpdateAdminEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminEventMutationOptions(options), queryClient);
+    }
+    export type uploadAdminEventCoverResponse204 = {
+  data: void
+  status: 204
+}
+
+export type uploadAdminEventCoverResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type uploadAdminEventCoverResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type uploadAdminEventCoverResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type uploadAdminEventCoverResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type uploadAdminEventCoverResponseSuccess = (uploadAdminEventCoverResponse204) & {
+  headers: Headers;
+};
+export type uploadAdminEventCoverResponseError = (uploadAdminEventCoverResponse400 | uploadAdminEventCoverResponse401 | uploadAdminEventCoverResponse403 | uploadAdminEventCoverResponse404) & {
+  headers: Headers;
+};
+
+export type uploadAdminEventCoverResponse = (uploadAdminEventCoverResponseSuccess | uploadAdminEventCoverResponseError)
+
+export const getUploadAdminEventCoverUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}/cover`
+}
+
+/**
+ * @summary Uploads the cover: a JPEG, PNG or WebP of up to 2 MB, in the `file` field. It replaces the previous one.
+ */
+export const uploadAdminEventCover = async (id: string,
+    uploadAdminEventCoverBody: UploadAdminEventCoverBody, options?: Parameters<typeof apiFetch>[1]): Promise<uploadAdminEventCoverResponse> => {
+    const formData = new FormData();
+if(uploadAdminEventCoverBody.file !== undefined) {
+ formData.append(`file`, uploadAdminEventCoverBody.file);
+ }
+
+  return apiFetch<uploadAdminEventCoverResponse>(getUploadAdminEventCoverUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadAdminEventCoverMutationKey = () => ['uploadAdminEventCover'] as const;
+
+export const getUploadAdminEventCoverMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadAdminEventCover>>, TError,UploadAdminEventCoverMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadAdminEventCover>>, TError,UploadAdminEventCoverMutationVariables, TContext> => {
+
+const mutationKey = getUploadAdminEventCoverMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadAdminEventCover>>, UploadAdminEventCoverMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  uploadAdminEventCover(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadAdminEventCoverMutationResult = NonNullable<Awaited<ReturnType<typeof uploadAdminEventCover>>>
+    export type UploadAdminEventCoverMutationBody = UploadAdminEventCoverBody
+    export type UploadAdminEventCoverMutationError = ValidationProblemDetails | ProblemDetails
+    export type UploadAdminEventCoverMutationVariables = {id: string;data: UploadAdminEventCoverBody}
+
+    /** @summary Uploads the cover: a JPEG, PNG or WebP of up to 2 MB, in the `file` field. It replaces the previous one. */
+export const useUploadAdminEventCover = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadAdminEventCover>>, TError,UploadAdminEventCoverMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadAdminEventCover>>,
+        TError,
+        UploadAdminEventCoverMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadAdminEventCoverMutationOptions(options), queryClient);
+    }
+    export type publishAdminEventResponse204 = {
+  data: void
+  status: 204
+}
+
+export type publishAdminEventResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type publishAdminEventResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type publishAdminEventResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type publishAdminEventResponse422 = {
+  data: ProblemDetails
+  status: 422
+}
+
+export type publishAdminEventResponseSuccess = (publishAdminEventResponse204) & {
+  headers: Headers;
+};
+export type publishAdminEventResponseError = (publishAdminEventResponse401 | publishAdminEventResponse403 | publishAdminEventResponse404 | publishAdminEventResponse422) & {
+  headers: Headers;
+};
+
+export type publishAdminEventResponse = (publishAdminEventResponseSuccess | publishAdminEventResponseError)
+
+export const getPublishAdminEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}/publish`
+}
+
+/**
+ * @summary Publishes the Event: it appears in the catalog. Needs at least one Ticket Type and a cover; publishing an
+Event that is already published changes nothing.
+ */
+export const publishAdminEvent = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<publishAdminEventResponse> => {
+
+  return apiFetch<publishAdminEventResponse>(getPublishAdminEventUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPublishAdminEventMutationKey = () => ['publishAdminEvent'] as const;
+
+export const getPublishAdminEventMutationOptions = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAdminEvent>>, TError,PublishAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishAdminEvent>>, TError,PublishAdminEventMutationVariables, TContext> => {
+
+const mutationKey = getPublishAdminEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishAdminEvent>>, PublishAdminEventMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  publishAdminEvent(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishAdminEventMutationResult = NonNullable<Awaited<ReturnType<typeof publishAdminEvent>>>
+
+    export type PublishAdminEventMutationError = ProblemDetails
+    export type PublishAdminEventMutationVariables = {id: string}
+
+    /**
+ * @summary Publishes the Event: it appears in the catalog. Needs at least one Ticket Type and a cover; publishing an
+Event that is already published changes nothing.
+ */
+export const usePublishAdminEvent = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAdminEvent>>, TError,PublishAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishAdminEvent>>,
+        TError,
+        PublishAdminEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishAdminEventMutationOptions(options), queryClient);
+    }
+    export type getAdminEventHistoryResponse200 = {
+  data: AuditEntryView[]
+  status: 200
+}
+
+export type getAdminEventHistoryResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type getAdminEventHistoryResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type getAdminEventHistoryResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type getAdminEventHistoryResponseSuccess = (getAdminEventHistoryResponse200) & {
+  headers: Headers;
+};
+export type getAdminEventHistoryResponseError = (getAdminEventHistoryResponse401 | getAdminEventHistoryResponse403 | getAdminEventHistoryResponse404) & {
+  headers: Headers;
+};
+
+export type getAdminEventHistoryResponse = (getAdminEventHistoryResponseSuccess | getAdminEventHistoryResponseError)
+
+export const getGetAdminEventHistoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}/history`
+}
+
+/**
+ * @summary The audit trail of the Event: who did what, and when, oldest first.
+ */
+export const getAdminEventHistory = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAdminEventHistoryResponse> => {
+
+  return apiFetch<getAdminEventHistoryResponse>(getGetAdminEventHistoryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminEventHistoryQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/admin/events/${id}/history`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, ProblemDetails>;
+    }
+
+
+export const getGetAdminEventHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getAdminEventHistory>>, TError = ProblemDetails>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminEventHistoryQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminEventHistory>>> = ({ signal }) => getAdminEventHistory(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> }
+}
+
+export type GetAdminEventHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminEventHistory>>>
+export type GetAdminEventHistoryQueryError = ProblemDetails
+
+
+/** @summary The audit trail of the Event: who did what, and when, oldest first. */
+export function useGetAdminEventHistory<TData = Awaited<ReturnType<typeof getAdminEventHistory>>, TError = ProblemDetails>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEventHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEventHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> }
+/** @summary The audit trail of the Event: who did what, and when, oldest first. */
+export function useGetAdminEventHistory<TData = Awaited<ReturnType<typeof getAdminEventHistory>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEventHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEventHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> }
+/** @summary The audit trail of the Event: who did what, and when, oldest first. */
+export function useGetAdminEventHistory<TData = Awaited<ReturnType<typeof getAdminEventHistory>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> }
+/** @summary The audit trail of the Event: who did what, and when, oldest first. */
+export function useGetAdminEventHistory<TData = Awaited<ReturnType<typeof getAdminEventHistory>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventHistory>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> } {
+
+  const queryOptions = getGetAdminEventHistoryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

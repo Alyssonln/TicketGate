@@ -5,6 +5,61 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/images/{id}": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "An image never changes once stored (a new cover gets a new id), so it is cached for a year; the ETag lets\na cache revalidate it with `If-None-Match` (304).",
+        "operationId": "GetImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "404": {
+            "description": "There is no image with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -212,6 +267,26 @@
         "summary": "Every Event, latest start first.",
         "operationId": "ListAdminEvents",
         "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "OK",
             "content": {
@@ -224,9 +299,38 @@
                 }
               }
             }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "Creates a draft Event with its Ticket Types. It is not shown to Buyers until published.",
+        "operationId": "CreateAdminEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            }
           },
+          "required": true
+        },
+        "responses": {
           "401": {
-            "description": "Nobody is signed in.",
+            "description": "Unauthorized",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -236,7 +340,382 @@
             }
           },
           "403": {
-            "description": "The signed-in account is not an Administrator.",
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/events/{id}": {
+      "get": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "An Event as its form edits it, with what it still lacks to be published.",
+        "operationId": "GetAdminEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminEventDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones\n(no id) added, missing ones removed.",
+        "operationId": "UpdateAdminEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventFormRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/events/{id}/cover": {
+      "put": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "Uploads the cover: a JPEG, PNG or WebP of up to 2 MB, in the `file` field. It replaces the previous one.",
+        "operationId": "UploadAdminEventCover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "The file is missing, too large, or not a JPEG, PNG or WebP.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/events/{id}/publish": {
+      "post": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "Publishes the Event: it appears in the catalog. Needs at least one Ticket Type and a cover; publishing an\nEvent that is already published changes nothing.",
+        "operationId": "PublishAdminEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Event still lacks something; the title says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/events/{id}/history": {
+      "get": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "The audit trail of the Event: who did what, and when, oldest first.",
+        "operationId": "GetAdminEventHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntryView"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -496,6 +975,100 @@
           }
         }
       },
+      "AdminEventDetails": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "category",
+          "venue",
+          "city",
+          "state",
+          "timeZone",
+          "startsAt",
+          "endsAt",
+          "salesStartAt",
+          "salesEndAt",
+          "purchaseLimit",
+          "status",
+          "coverImageId",
+          "missingForPublication",
+          "ticketTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/EventCategory"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "salesStartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "salesEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purchaseLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "missingForPublication": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationRequirement"
+            }
+          },
+          "ticketTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminTicketType"
+            }
+          }
+        }
+      },
       "AdminEventListItem": {
         "required": [
           "id",
@@ -537,6 +1110,37 @@
           }
         }
       },
+      "AdminTicketType": {
+        "required": [
+          "id",
+          "name",
+          "price",
+          "capacity",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AntiforgeryTokenResponse": {
         "required": [
           "token"
@@ -549,11 +1153,49 @@
         },
         "description": "The token the SPA sends back in the `X-XSRF-TOKEN` header on every mutation."
       },
+      "AuditEntryView": {
+        "required": [
+          "at",
+          "action",
+          "actorId",
+          "actorName"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "action": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorName": {
+            "type": "string"
+          }
+        }
+      },
       "ComponentStatus": {
         "enum": [
           "Healthy",
           "Unhealthy"
         ]
+      },
+      "CreatedEventResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The id of the Event just created."
       },
       "EventCategory": {
         "enum": [
@@ -577,7 +1219,8 @@
           "salesStartAt",
           "salesStatus",
           "purchaseLimit",
-          "ticketTypes"
+          "ticketTypes",
+          "coverImageId"
         ],
         "type": "object",
         "properties": {
@@ -633,8 +1276,118 @@
             "items": {
               "$ref": "#/components/schemas/TicketTypeAvailability"
             }
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
+      },
+      "EventFormRequest": {
+        "required": [
+          "name",
+          "description",
+          "category",
+          "venue",
+          "city",
+          "state",
+          "timeZone",
+          "startsAt",
+          "endsAt",
+          "salesStartAt",
+          "salesEndAt",
+          "purchaseLimit",
+          "ticketTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "type": "string",
+            "description": "The Event's name."
+          },
+          "description": {
+            "maxLength": 5000,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Plain text; line breaks are kept."
+          },
+          "category": {
+            "description": "One of the fixed categories.",
+            "$ref": "#/components/schemas/EventCategory"
+          },
+          "venue": {
+            "maxLength": 200,
+            "type": "string",
+            "description": "Where it happens."
+          },
+          "city": {
+            "maxLength": 100,
+            "type": "string",
+            "description": "The venue's city."
+          },
+          "state": {
+            "maxLength": 2,
+            "minLength": 2,
+            "type": "string",
+            "description": "The venue's state (UF), e.g. SP."
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "type": "string",
+            "description": "The venue's IANA time zone, one of Brazil's (e.g. America/Sao_Paulo)."
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When it starts, at the venue.",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "When it ends, at the venue; after the start.",
+            "format": "date-time"
+          },
+          "salesStartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When sales open, at the venue; empty to open them as soon as it is published.",
+            "format": "date-time"
+          },
+          "salesEndAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When sales close, at the venue; empty to close them at the start, at the latest at the end.",
+            "format": "date-time"
+          },
+          "purchaseLimit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many Tickets one Buyer may hold; 6 when empty.",
+            "format": "int32"
+          },
+          "ticketTypes": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketTypeFormRequest"
+            },
+            "description": "The Ticket Types the Event will have: new ones without an id, existing ones with theirs."
+          }
+        },
+        "description": "The Administrator's Event form. Dates and times are typed as the venue's clock shows them, without an offset\n(e.g. `2027-03-20T21:00:00`); string EventFormRequest.TimeZone (an IANA zone of Brazil) turns them into instants."
       },
       "EventStatus": {
         "enum": [
@@ -656,7 +1409,8 @@
           "salesStartAt",
           "salesStatus",
           "lowestPrice",
-          "availableTickets"
+          "availableTickets",
+          "coverImageId"
         ],
         "type": "object",
         "properties": {
@@ -710,6 +1464,13 @@
           "availableTickets": {
             "type": "integer",
             "format": "int32"
+          },
+          "coverImageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -732,6 +1493,10 @@
             "format": "date-time"
           }
         }
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
       },
       "LoginRequest": {
         "required": [
@@ -784,6 +1549,12 @@
           }
         }
       },
+      "PublicationRequirement": {
+        "enum": [
+          "TicketType",
+          "Cover"
+        ]
+      },
       "RegisterRequest": {
         "required": [
           "name",
@@ -816,6 +1587,10 @@
           "Closed"
         ]
       },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "TicketTypeAvailability": {
         "required": [
           "id",
@@ -841,6 +1616,45 @@
             "format": "int32"
           }
         }
+      },
+      "TicketTypeFormRequest": {
+        "required": [
+          "id",
+          "name",
+          "price",
+          "capacity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Empty for a new Ticket Type; the id of an existing one to update it.",
+            "format": "uuid"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string",
+            "description": "E.g. Pista, VIP, Meia."
+          },
+          "price": {
+            "maximum": 99999999,
+            "minimum": 0,
+            "type": "number",
+            "description": "In reais, with at most two decimal places.",
+            "format": "double"
+          },
+          "capacity": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer",
+            "description": "How many Tickets of this type exist.",
+            "format": "int32"
+          }
+        },
+        "description": "A Ticket Type in the form."
       },
       "ValidationProblemDetails": {
         "type": "object",
@@ -890,6 +1704,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Images"
+    },
     {
       "name": "Health"
     },

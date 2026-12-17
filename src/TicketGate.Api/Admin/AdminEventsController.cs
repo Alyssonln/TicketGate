@@ -1,25 +1,134 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TicketGate.Api.Accounts;
+using TicketGate.Api.Http;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Admin;
+using TicketGate.Application.Images;
 
 namespace TicketGate.Api.Admin;
 
-/// <summary>The Administrator's Events, drafts included.</summary>
+/// <summary>The Administrator's Events, drafts included: create, edit, cover, publish. Every change is audited.</summary>
 [ApiController]
 [Route("api/admin/events")]
 [Authorize(Policy = Policies.Admin)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
 public sealed class AdminEventsController(
-    IQueryHandler<ListAllEventsQuery, IReadOnlyList<AdminEventListItem>> listAllEvents) : ControllerBase
+    IQueryHandler<ListAllEventsQuery, IReadOnlyList<AdminEventListItem>> listAllEvents,
+    IQueryHandler<GetAdminEventDetailsQuery, AdminEventDetails?> getEvent,
+    IQueryHandler<GetEventHistoryQuery, IReadOnlyList<AuditEntryView>?> getHistory,
+    ICommandHandler<CreateEventDraftCommand, Result<Guid>> createEvent,
+    ICommandHandler<EditEventDetailsCommand, Result> editEvent,
+    ICommandHandler<SetEventCoverCommand, Result> setCover,
+    ICommandHandler<PublishEventDraftCommand, Result> publishEvent) : ControllerBase
 {
+    /// <summary>A little over the 2 MB a cover may have, for the multipart envelope.</summary>
+    private const long MaxCoverRequestBytes = ImageFormats.MaxCoverBytes + (64 * 1024);
+
     /// <summary>Every Event, latest start first.</summary>
-    /// <response code="401">Nobody is signed in.</response>
-    /// <response code="403">The signed-in account is not an Administrator.</response>
     [HttpGet(Name = "ListAdminEvents")]
     [ProducesResponseType<IReadOnlyList<AdminEventListItem>>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     public async Task<IReadOnlyList<AdminEventListItem>> List(CancellationToken cancellationToken) =>
         await listAllEvents.HandleAsync(new ListAllEventsQuery(), cancellationToken);
+
+    /// <summary>Creates a draft Event with its Ticket Types. It is not shown to Buyers until published.</summary>
+    [HttpPost(Name = "CreateAdminEvent")]
+    [ProducesResponseType<CreatedEventResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<CreatedEventResponse>> Create(
+        EventFormRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var created = await createEvent.HandleAsync(new CreateEventDraftCommand(request.ToForm()), cancellationToken);
+        return created.IsSuccess
+            ? CreatedAtRoute("GetAdminEvent", new { id = created.Value }, new CreatedEventResponse(created.Value))
+            : this.ToProblem(created.Failure!);
+    }
+
+    /// <summary>An Event as its form edits it, with what it still lacks to be published.</summary>
+    /// <response code="404">There is no Event with this id.</response>
+    [HttpGet("{id:guid}", Name = "GetAdminEvent")]
+    [ProducesResponseType<AdminEventDetails>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<AdminEventDetails>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var details = await getEvent.HandleAsync(new GetAdminEventDetailsQuery(id), cancellationToken);
+        return details is null ? EventNotFound() : details;
+    }
+
+    /// <summary>
+    /// Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
+    /// (no id) added, missing ones removed.
+    /// </summary>
+    /// <response code="404">There is no Event with this id.</response>
+    [HttpPut("{id:guid}", Name = "UpdateAdminEvent")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> Update(Guid id, EventFormRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var edited = await editEvent.HandleAsync(new EditEventDetailsCommand(id, request.ToForm()), cancellationToken);
+        return edited.IsSuccess ? NoContent() : this.ToProblem(edited.Failure!);
+    }
+
+    /// <summary>Uploads the cover: a JPEG, PNG or WebP of up to 2 MB, in the <c>file</c> field. It replaces the previous one.</summary>
+    /// <response code="400">The file is missing, too large, or not a JPEG, PNG or WebP.</response>
+    /// <response code="404">There is no Event with this id.</response>
+    [HttpPut("{id:guid}/cover", Name = "UploadAdminEventCover")]
+    [RequestSizeLimit(MaxCoverRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxCoverRequestBytes)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<IActionResult> UploadCover(Guid id, IFormFile file, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        if (file.Length > ImageFormats.MaxCoverBytes)
+        {
+            // Not even read: the use case would refuse it anyway.
+            ModelState.AddModelError("File", "A imagem de capa pode ter no máximo 2 MB.");
+            return ValidationProblem(ModelState);
+        }
+
+        using var content = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(content, cancellationToken);
+
+        var uploaded = await setCover.HandleAsync(new SetEventCoverCommand(id, content.ToArray()), cancellationToken);
+        return uploaded.IsSuccess ? NoContent() : this.ToProblem(uploaded.Failure!);
+    }
+
+    /// <summary>
+    /// Publishes the Event: it appears in the catalog. Needs at least one Ticket Type and a cover; publishing an
+    /// Event that is already published changes nothing.
+    /// </summary>
+    /// <response code="404">There is no Event with this id.</response>
+    /// <response code="422">The Event still lacks something; the title says what.</response>
+    [HttpPost("{id:guid}/publish", Name = "PublishAdminEvent")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<IActionResult> Publish(Guid id, CancellationToken cancellationToken)
+    {
+        var published = await publishEvent.HandleAsync(new PublishEventDraftCommand(id), cancellationToken);
+        return published.IsSuccess ? NoContent() : this.ToProblem(published.Failure!);
+    }
+
+    /// <summary>The audit trail of the Event: who did what, and when, oldest first.</summary>
+    /// <response code="404">There is no Event with this id.</response>
+    [HttpGet("{id:guid}/history", Name = "GetAdminEventHistory")]
+    [ProducesResponseType<IReadOnlyList<AuditEntryView>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<AuditEntryView>>> History(Guid id, CancellationToken cancellationToken)
+    {
+        var history = await getHistory.HandleAsync(new GetEventHistoryQuery(id), cancellationToken);
+        return history is null ? EventNotFound() : Ok(history);
+    }
+
+    private ObjectResult EventNotFound() =>
+        Problem(statusCode: StatusCodes.Status404NotFound, title: "Evento não encontrado.");
 }

@@ -57,7 +57,8 @@ public sealed class CatalogListTests(PostgresApi fixture) : PostgresApiTest(fixt
                 salesStartAt,
                 "NotYetOpen",
                 120m,
-                21),
+                21,
+                @event.CoverImageId),
         ]);
     }
 

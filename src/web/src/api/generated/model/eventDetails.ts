@@ -24,4 +24,6 @@ export interface EventDetails {
   salesStatus: SalesStatus;
   purchaseLimit: number;
   ticketTypes: TicketTypeAvailability[];
+  /** @nullable */
+  coverImageId: string | null;
 }

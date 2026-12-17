@@ -4,6 +4,7 @@ using TicketGate.Application.Accounts;
 using TicketGate.Application.Admin;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
+using TicketGate.Application.Images;
 
 namespace TicketGate.Application;
 
@@ -24,6 +25,14 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<GetCurrentAccountQuery, Account?>, GetCurrentAccountHandler>();
 
         services.AddScoped<IQueryHandler<ListAllEventsQuery, IReadOnlyList<AdminEventListItem>>, ListAllEventsHandler>();
+        services.AddScoped<IQueryHandler<GetAdminEventDetailsQuery, AdminEventDetails?>, GetAdminEventDetailsHandler>();
+        services.AddScoped<IQueryHandler<GetEventHistoryQuery, IReadOnlyList<AuditEntryView>?>, GetEventHistoryHandler>();
+        services.AddScoped<ICommandHandler<CreateEventDraftCommand, Result<Guid>>, CreateEventDraftHandler>();
+        services.AddScoped<ICommandHandler<EditEventDetailsCommand, Result>, EditEventDetailsHandler>();
+        services.AddScoped<ICommandHandler<SetEventCoverCommand, Result>, SetEventCoverHandler>();
+        services.AddScoped<ICommandHandler<PublishEventDraftCommand, Result>, PublishEventDraftHandler>();
+
+        services.AddScoped<IQueryHandler<GetImageQuery, StoredImage?>, GetImageHandler>();
 
         return services;
     }

@@ -28,6 +28,7 @@ internal static class FailureResults
         FailureKind.Unauthorized => StatusCodes.Status401Unauthorized,
         FailureKind.NotFound => StatusCodes.Status404NotFound,
         FailureKind.Conflict => StatusCodes.Status409Conflict,
+        FailureKind.Unprocessable => StatusCodes.Status422UnprocessableEntity,
         FailureKind.Locked => StatusCodes.Status423Locked,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };

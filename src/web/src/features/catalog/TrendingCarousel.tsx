@@ -17,6 +17,7 @@ export function TrendingCarousel({ events }: { events: EventSummary[] }) {
               <EventCover
                 eventId={event.id}
                 category={event.category}
+                coverImageId={event.coverImageId}
                 className="h-48 rounded-card border-2 border-border transition group-hover:-translate-y-1"
               />
               <div className="mt-3 text-lg font-bold group-hover:underline">{event.name}</div>

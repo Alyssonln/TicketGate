@@ -10,12 +10,22 @@ import {
 
 import {
   EventCategory,
-  EventStatus
+  EventStatus,
+  PublicationRequirement
 } from '../model';
 import type {
-  AdminEventListItem
+  AdminEventDetails,
+  AdminEventListItem,
+  AuditEntryView,
+  CreatedEventResponse
 } from '../model';
 
 
 export const getListAdminEventsResponseMock = (overrideResponse?: AdminEventListItem[]): AdminEventListItem[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.helpers.arrayElement(Object.values(EventCategory)), status: faker.helpers.arrayElement(Object.values(EventStatus)), city: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), startsAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
+
+export const getCreateAdminEventResponseMock = (overrideResponse: Partial<Extract<CreatedEventResponse, object>> = {}): CreatedEventResponse => ({id: faker.string.uuid(), ...overrideResponse})
+
+export const getGetAdminEventResponseMock = (overrideResponse: Partial<Extract<AdminEventDetails, object>> = {}): AdminEventDetails => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), category: faker.helpers.arrayElement(Object.values(EventCategory)), venue: faker.string.alpha({length: {min: 10, max: 20}}), city: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), startsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', salesStartAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), salesEndAt: faker.date.past().toISOString().slice(0, 19) + 'Z', purchaseLimit: faker.number.int(), status: faker.helpers.arrayElement(Object.values(EventStatus)), coverImageId: faker.helpers.arrayElement([faker.string.uuid(), null]), missingForPublication: faker.helpers.arrayElements(Object.values(PublicationRequirement)), ticketTypes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), price: faker.number.float({fractionDigits: 2}), capacity: faker.number.int(), available: faker.number.int()})), ...overrideResponse})
+
+export const getGetAdminEventHistoryResponseMock = (overrideResponse?: AuditEntryView[]): AuditEntryView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({at: faker.date.past().toISOString().slice(0, 19) + 'Z', action: faker.string.alpha({length: {min: 10, max: 20}}), actorId: faker.string.uuid(), actorName: faker.string.alpha({length: {min: 10, max: 20}})})))
 

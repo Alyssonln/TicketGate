@@ -42,7 +42,8 @@ public sealed class EventDetailsTests(PostgresApi fixture) : PostgresApiTest(fix
             null,
             "Open",
             4,
-            NoTicketTypes));
+            NoTicketTypes,
+            @event.CoverImageId));
         details.TicketTypes.ShouldBe([
             new TicketTypeBody(@event.TicketTypes[1].Id, "Meia", 90m, 0),
             new TicketTypeBody(@event.TicketTypes[2].Id, "Pista", 180m, 100),

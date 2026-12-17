@@ -31,7 +31,8 @@ export const ListEventsResponseItem = zod.object({
   "salesStartAt": zod.iso.datetime({"offset":true}).nullable(),
   "salesStatus": zod.enum(['NotYetOpen', 'Open', 'SoldOut', 'Closed']),
   "lowestPrice": zod.number().nullable(),
-  "availableTickets": zod.int()
+  "availableTickets": zod.int(),
+  "coverImageId": zod.uuid().nullable()
 })
 export const ListEventsResponse = zod.array(ListEventsResponseItem)
 
@@ -51,7 +52,8 @@ export const ListTrendingEventsResponseItem = zod.object({
   "salesStartAt": zod.iso.datetime({"offset":true}).nullable(),
   "salesStatus": zod.enum(['NotYetOpen', 'Open', 'SoldOut', 'Closed']),
   "lowestPrice": zod.number().nullable(),
-  "availableTickets": zod.int()
+  "availableTickets": zod.int(),
+  "coverImageId": zod.uuid().nullable()
 })
 export const ListTrendingEventsResponse = zod.array(ListTrendingEventsResponseItem)
 
@@ -87,6 +89,7 @@ export const GetEventResponse = zod.object({
   "name": zod.string(),
   "price": zod.number(),
   "available": zod.int()
-}))
+})),
+  "coverImageId": zod.uuid().nullable()
 })
 

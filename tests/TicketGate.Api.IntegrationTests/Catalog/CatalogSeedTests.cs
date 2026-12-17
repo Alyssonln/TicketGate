@@ -23,6 +23,24 @@ public sealed class CatalogSeedTests(PostgresApi fixture) : PostgresApiTest(fixt
         events.ShouldContain(e => e.AvailableTickets > 0 && e.AvailableTickets <= 5);
     }
 
+    [Fact]
+    public async Task Every_seeded_event_has_a_cover_that_is_served()
+    {
+        await SeedAsync();
+        var client = Api.CreateClient();
+
+        var events = (await client.GetFromJsonAsync<IReadOnlyList<EventSummaryBody>>(
+            new Uri("/api/events", UriKind.Relative), TestContext.Current.CancellationToken))!;
+
+        foreach (var @event in events)
+        {
+            var cover = await client.GetAsync(
+                new Uri($"/api/images/{@event.CoverImageId}", UriKind.Relative), TestContext.Current.CancellationToken);
+            cover.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, @event.Name);
+            cover.Content.Headers.ContentType?.MediaType.ShouldBe("image/png");
+        }
+    }
+
     private async Task SeedAsync()
     {
         await using var scope = Api.Services.CreateAsyncScope();

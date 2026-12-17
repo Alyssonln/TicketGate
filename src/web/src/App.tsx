@@ -11,8 +11,14 @@ import { HomePage } from './features/catalog/HomePage';
 import { MyTicketsPage } from './features/tickets/MyTicketsPage';
 
 // The Administrator's area is a separate chunk: Buyers never download it.
-const AdminPage = lazy(() =>
-  import('./features/admin/AdminPage').then((module) => ({ default: module.AdminPage })),
+const AdminArea = lazy(() =>
+  import('./features/admin/AdminArea').then((module) => ({ default: module.AdminArea })),
+);
+
+const adminArea = (
+  <Suspense fallback={<p role="status">Carregando o painel…</p>}>
+    <AdminArea />
+  </Suspense>
 );
 
 export function App() {
@@ -31,14 +37,9 @@ export function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="admin" element={<RequireAuth role="Admin" />}>
-          <Route
-            index
-            element={
-              <Suspense fallback={<p role="status">Carregando o painel…</p>}>
-                <AdminPage />
-              </Suspense>
-            }
-          />
+          {/* The panel has its own routes (AdminArea); both "/admin" and what lies below it open it. */}
+          <Route index element={adminArea} />
+          <Route path="*" element={adminArea} />
         </Route>
       </Routes>
     </>

@@ -30,6 +30,9 @@ public sealed class Event
 
     public EventStatus Status { get; private set; }
 
+    /// <summary>The cover image, kept by the image storage; required to publish.</summary>
+    public Guid? CoverImageId { get; private set; }
+
     public IReadOnlyList<TicketType> TicketTypes => _ticketTypes;
 
     /// <summary>Units of every Ticket Type still for sale.</summary>
@@ -52,6 +55,20 @@ public sealed class Event
         int purchaseLimit,
         DateTimeOffset now)
     {
+        var @event = new Event { Id = Guid.CreateVersion7(now), Status = EventStatus.Draft };
+        @event.UpdateDetails(name, description, category, venue, schedule, purchaseLimit);
+        return @event;
+    }
+
+    /// <summary>Replaces what the Administrator typed about the Event, under the same rules as creating it.</summary>
+    public void UpdateDetails(
+        string name,
+        string description,
+        EventCategory category,
+        EventVenue venue,
+        EventSchedule schedule,
+        int purchaseLimit)
+    {
         ArgumentNullException.ThrowIfNull(venue);
         ArgumentNullException.ThrowIfNull(schedule);
 
@@ -67,17 +84,12 @@ public sealed class Event
             throw new DomainException("The purchase limit must allow at least one Ticket.");
         }
 
-        return new Event
-        {
-            Id = Guid.CreateVersion7(now),
-            Name = name.Trim(),
-            Description = description ?? "",
-            Category = category,
-            Venue = venue,
-            Schedule = schedule,
-            PurchaseLimit = purchaseLimit,
-            Status = EventStatus.Draft,
-        };
+        Name = name.Trim();
+        Description = description ?? "";
+        Category = category;
+        Venue = venue;
+        Schedule = schedule;
+        PurchaseLimit = purchaseLimit;
     }
 
     public TicketType AddTicketType(string name, Money price, int capacity, DateTimeOffset now)
@@ -89,15 +101,73 @@ public sealed class Event
         return ticketType;
     }
 
-    /// <summary>Shows the Event to Buyers. The cover image requirement arrives with the cover upload.</summary>
+    /// <summary>
+    /// Renames, reprices or resizes one of this Event's Ticket Types. Changing the capacity moves the units
+    /// available by the same amount; it cannot drop below what is already taken.
+    /// </summary>
+    public void UpdateTicketType(Guid ticketTypeId, string name, Money price, int capacity)
+    {
+        ArgumentNullException.ThrowIfNull(price);
+        FindTicketType(ticketTypeId).Update(name, price, capacity);
+    }
+
+    /// <summary>Removes one of this Event's Ticket Types; a published Event always keeps at least one.</summary>
+    public void RemoveTicketType(Guid ticketTypeId)
+    {
+        var ticketType = FindTicketType(ticketTypeId);
+        if (Status == EventStatus.Published && _ticketTypes.Count == 1)
+        {
+            throw new DomainException("A published Event keeps at least one Ticket Type.");
+        }
+
+        _ticketTypes.Remove(ticketType);
+    }
+
+    private TicketType FindTicketType(Guid ticketTypeId) =>
+        _ticketTypes.Find(t => t.Id == ticketTypeId)
+        ?? throw new DomainException($"The Ticket Type {ticketTypeId} is not one of this Event's.");
+
+    /// <summary>Shows the Event to Buyers, once nothing is <see cref="MissingForPublication"/>.</summary>
     public void Publish()
     {
-        if (_ticketTypes.Count == 0)
+        if (MissingForPublication.Count > 0)
         {
-            throw new DomainException("An Event needs at least one Ticket Type to be published.");
+            throw new DomainException(
+                $"The Event cannot be published yet; it lacks: {string.Join(", ", MissingForPublication)}.");
         }
 
         Status = EventStatus.Published;
+    }
+
+    /// <summary>What still keeps this Event from being published; empty when it can be.</summary>
+    public IReadOnlyList<PublicationRequirement> MissingForPublication
+    {
+        get
+        {
+            var missing = new List<PublicationRequirement>();
+            if (_ticketTypes.Count == 0)
+            {
+                missing.Add(PublicationRequirement.TicketType);
+            }
+
+            if (CoverImageId is null)
+            {
+                missing.Add(PublicationRequirement.Cover);
+            }
+
+            return missing;
+        }
+    }
+
+    /// <summary>Uses the stored image with this id as the cover, replacing any previous one.</summary>
+    public void SetCover(Guid imageId)
+    {
+        if (imageId == Guid.Empty)
+        {
+            throw new DomainException("A cover needs an image.");
+        }
+
+        CoverImageId = imageId;
     }
 
     public SalesStatus SalesStatusAt(DateTimeOffset now)

@@ -16,7 +16,8 @@ public sealed record EventSummary(
     DateTimeOffset? SalesStartAt,
     SalesStatus SalesStatus,
     decimal? LowestPrice,
-    int AvailableTickets)
+    int AvailableTickets,
+    Guid? CoverImageId)
 {
     public static EventSummary From(Event @event, DateTimeOffset now)
     {
@@ -35,7 +36,8 @@ public sealed record EventSummary(
             @event.Schedule.SalesStartAt,
             @event.SalesStatusAt(now),
             @event.LowestPrice?.Amount,
-            @event.AvailableTickets);
+            @event.AvailableTickets,
+            @event.CoverImageId);
     }
 }
 
@@ -54,7 +56,8 @@ public sealed record EventDetails(
     DateTimeOffset? SalesStartAt,
     SalesStatus SalesStatus,
     int PurchaseLimit,
-    IReadOnlyList<TicketTypeAvailability> TicketTypes)
+    IReadOnlyList<TicketTypeAvailability> TicketTypes,
+    Guid? CoverImageId)
 {
     public static EventDetails From(Event @event, DateTimeOffset now)
     {
@@ -79,7 +82,8 @@ public sealed record EventDetails(
                     .OrderBy(t => t.Price.Amount)
                     .ThenBy(t => t.Name, StringComparer.Ordinal)
                     .Select(t => new TicketTypeAvailability(t.Id, t.Name, t.Price.Amount, t.Available)),
-            ]);
+            ],
+            @event.CoverImageId);
     }
 }
 

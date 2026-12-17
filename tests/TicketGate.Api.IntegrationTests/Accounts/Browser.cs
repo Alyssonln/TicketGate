@@ -17,14 +17,26 @@ internal sealed class Browser(HttpClient client)
     public Task<HttpResponseMessage> GetAsync(string url) =>
         client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
 
-    public async Task<HttpResponseMessage> PostAsync(string url, object? body = null)
+    public Task<HttpResponseMessage> PostAsync(string url, object? body = null) =>
+        SendAsync(HttpMethod.Post, url, body is null ? null : JsonContent.Create(body));
+
+    public Task<HttpResponseMessage> PutAsync(string url, object body) =>
+        SendAsync(HttpMethod.Put, url, JsonContent.Create(body));
+
+    /// <summary>Sends one file as <c>multipart/form-data</c>, the way a file input does.</summary>
+    public Task<HttpResponseMessage> PutFileAsync(string url, string field, string fileName, string contentType, byte[] bytes)
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        var form = new MultipartFormDataContent { { file, field, fileName } };
+        return SendAsync(HttpMethod.Put, url, form);
+    }
+
+    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content)
     {
         _antiforgeryToken ??= await FetchAntiforgeryTokenAsync();
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(url, UriKind.Relative))
-        {
-            Content = body is null ? null : JsonContent.Create(body),
-        };
+        using var request = new HttpRequestMessage(method, new Uri(url, UriKind.Relative)) { Content = content };
         request.Headers.Add(AntiforgeryHeader, _antiforgeryToken);
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 

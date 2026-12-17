@@ -9,6 +9,9 @@ public sealed record EventVenue(string Name, string City, string State)
         "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
     };
 
+    /// <summary>Whether this is the code of a Brazilian state (UF), in capitals.</summary>
+    public static bool IsState(string state) => States.Contains(state);
+
     internal void EnsureValid()
     {
         if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(City))

@@ -7,6 +7,9 @@ public enum FailureKind
     Unauthorized,
     NotFound,
     Conflict,
+
+    /// <summary>The request is well formed, but the thing it acts on is not ready for it (422).</summary>
+    Unprocessable,
     Locked,
 }
 

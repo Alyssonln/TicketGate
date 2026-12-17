@@ -17,6 +17,8 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Description).HasMaxLength(5000);
         builder.Property(e => e.Category).HasConversion<string>().HasMaxLength(32);
         builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+        // No foreign key to Images: the cover lives behind the image storage port, which may move out of the database.
+        builder.Property(e => e.CoverImageId);
 
         builder.ComplexProperty(e => e.Venue, venue =>
         {

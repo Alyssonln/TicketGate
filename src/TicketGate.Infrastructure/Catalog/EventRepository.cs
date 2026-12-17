@@ -80,6 +80,11 @@ internal sealed class EventRepository(TicketGateDbContext db) : IEventRepository
             .Include(e => e.TicketTypes)
             .SingleOrDefaultAsync(e => e.Id == id && e.Status == EventStatus.Published, cancellationToken);
 
+    public Task<Event?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Events.Include(e => e.TicketTypes).SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    public void Add(Event newEvent) => db.Events.Add(newEvent);
+
     /// <summary>Makes user input match literally in LIKE: '%' and '_' are not wildcards there.</summary>
     private static string EscapeLike(string value) =>
         value.Replace(LikeEscape, LikeEscape + LikeEscape, StringComparison.Ordinal)

@@ -1,12 +1,17 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TicketGate.Application.Abstractions;
 using TicketGate.Application.Accounts;
+using TicketGate.Application.Auditing;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
+using TicketGate.Application.Images;
+using TicketGate.Infrastructure.Auditing;
 using TicketGate.Infrastructure.Catalog;
 using TicketGate.Infrastructure.Health;
 using TicketGate.Infrastructure.Identity;
+using TicketGate.Infrastructure.Images;
 using TicketGate.Infrastructure.Persistence;
 
 namespace TicketGate.Infrastructure;
@@ -42,6 +47,9 @@ public static class DependencyInjection
 
         builder.Services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         builder.Services.AddScoped<IEventRepository, EventRepository>();
+        builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+        builder.Services.AddScoped<IAuditLog, AuditLog>();
+        builder.Services.AddScoped<IImageStorage, PostgresImageStorage>();
 
         return builder;
     }

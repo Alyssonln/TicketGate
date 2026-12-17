@@ -28,6 +28,21 @@ function ticketType(name: string) {
 }
 
 describe('EventPage', () => {
+  it('shows the cover the administrator uploaded', async () => {
+    openEventPage(
+      anEventDetails({
+        name: 'Noite de Jazz',
+        salesStatus: 'Closed',
+        coverImageId: '00000000-0000-7000-8000-0000000000c1',
+      }),
+    );
+
+    expect(await screen.findByRole('img', { name: 'Capa de Noite de Jazz' })).toHaveAttribute(
+      'src',
+      '/api/images/00000000-0000-7000-8000-0000000000c1',
+    );
+  });
+
   it('shows the event with its date and time at the venue, the place and the purchase limit', async () => {
     openEventPage(
       anEventDetails({

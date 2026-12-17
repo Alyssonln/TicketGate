@@ -1,13 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using TicketGate.Domain;
 using TicketGate.Domain.Events;
+using TicketGate.Infrastructure.Images;
 
 namespace TicketGate.Infrastructure.Persistence.Seed;
 
 /// <summary>
 /// Sample published Events for development, dated relative to today so the catalog never looks stale:
 /// on sale, almost sold out, sold out, sales opening soon, sales closed, happening now and already over.
-/// Idempotent: does nothing once any Event exists. The full demo seed (Buyers, Orders, images) comes later.
+/// Idempotent: does nothing once any Event exists. Covers are generated gradients (<see cref="SeedCovers"/>);
+/// the full demo seed (Buyers, Orders) comes later.
 /// </summary>
 public static class CatalogSeeder
 {
@@ -42,6 +44,9 @@ public static class CatalogSeeder
                 }
             }
 
+            var cover = ImageRecord.Create("image/png", SeedCovers.Gradient(db.ChangeTracker.Entries<Event>().Count()), now);
+            db.Images.Add(cover);
+            @event.SetCover(cover.Id);
             @event.Publish();
             db.Events.Add(@event);
             return @event;

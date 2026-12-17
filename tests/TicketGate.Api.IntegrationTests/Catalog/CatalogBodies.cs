@@ -14,7 +14,8 @@ public sealed record EventSummaryBody(
     DateTimeOffset? SalesStartAt,
     string SalesStatus,
     decimal? LowestPrice,
-    int AvailableTickets);
+    int AvailableTickets,
+    Guid? CoverImageId);
 
 /// <summary>The JSON contract of <c>GET /api/events/{id}</c>.</summary>
 public sealed record EventDetailsBody(
@@ -31,6 +32,7 @@ public sealed record EventDetailsBody(
     DateTimeOffset? SalesStartAt,
     string SalesStatus,
     int PurchaseLimit,
-    IReadOnlyList<TicketTypeBody> TicketTypes);
+    IReadOnlyList<TicketTypeBody> TicketTypes,
+    Guid? CoverImageId);
 
 public sealed record TicketTypeBody(Guid Id, string Name, decimal Price, int Available);
