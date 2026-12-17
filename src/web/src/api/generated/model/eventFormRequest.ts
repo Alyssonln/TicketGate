@@ -22,7 +22,7 @@ export interface EventFormRequest {
      * @maxLength 5000
      * @nullable
      */
-  description: string | null;
+  description?: string | null;
   /** One of the fixed categories. */
   category: EventCategory;
   /**
@@ -54,19 +54,19 @@ export interface EventFormRequest {
      * When sales open, at the venue; empty to open them as soon as it is published.
      * @nullable
      */
-  salesStartAt: string | null;
+  salesStartAt?: string | null;
   /**
      * When sales close, at the venue; empty to close them at the start, at the latest at the end.
      * @nullable
      */
-  salesEndAt: string | null;
+  salesEndAt?: string | null;
   /**
      * How many Tickets one Buyer may hold; 6 when empty.
      * @minimum 1
      * @maximum 100
      * @nullable
      */
-  purchaseLimit: number | null;
+  purchaseLimit?: number | null;
   /**
      * The Ticket Types the Event will have: new ones without an id, existing ones with theirs.
      * @maxItems 20

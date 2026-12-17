@@ -13,7 +13,7 @@ export interface TicketTypeFormRequest {
      * Empty for a new Ticket Type; the id of an existing one to update it.
      * @nullable
      */
-  id: string | null;
+  id?: string | null;
   /**
      * E.g. Pista, VIP, Meia.
      * @maxLength 100

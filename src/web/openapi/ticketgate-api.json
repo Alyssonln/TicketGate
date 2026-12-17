@@ -1289,7 +1289,6 @@
       "EventFormRequest": {
         "required": [
           "name",
-          "description",
           "category",
           "venue",
           "city",
@@ -1297,9 +1296,6 @@
           "timeZone",
           "startsAt",
           "endsAt",
-          "salesStartAt",
-          "salesEndAt",
-          "purchaseLimit",
           "ticketTypes"
         ],
         "type": "object",
@@ -1619,7 +1615,6 @@
       },
       "TicketTypeFormRequest": {
         "required": [
-          "id",
           "name",
           "price",
           "capacity"
