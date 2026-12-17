@@ -61,11 +61,27 @@ builder.Services
 // The OpenAPI generator reads these options (not MVC's) to describe the schemas.
 builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
-builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+builder.Services.AddOpenApi(options =>
 {
-    document.Info.Title = "TicketGate API";
-    return Task.CompletedTask;
-}));
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "TicketGate API";
+        return Task.CompletedTask;
+    });
+    // Multi-line XML doc comments are joined with the OS's newline; the committed document must not
+    // depend on whether it was built on Windows or Linux (CI checks it is up to date).
+    options.AddOperationTransformer((operation, _, _) =>
+    {
+        operation.Summary = operation.Summary?.ReplaceLineEndings("\n");
+        operation.Description = operation.Description?.ReplaceLineEndings("\n");
+        return Task.CompletedTask;
+    });
+    options.AddSchemaTransformer((schema, _, _) =>
+    {
+        schema.Description = schema.Description?.ReplaceLineEndings("\n");
+        return Task.CompletedTask;
+    });
+});
 
 // Behind the hosting ingress (ADR 0004) the client's address arrives in X-Forwarded-For. Only the hop the
 // ingress itself appended is trusted (ForwardLimit = 1), so a client cannot spoof its way past the rate limits.

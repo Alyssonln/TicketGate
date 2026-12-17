@@ -419,7 +419,7 @@
         "tags": [
           "Antiforgery"
         ],
-        "summary": "A token to send in the `X-XSRF-TOKEN` header of every POST, PUT, PATCH and DELETE. It belongs to\r\nthe current user: fetch a new one after signing in or out.",
+        "summary": "A token to send in the `X-XSRF-TOKEN` header of every POST, PUT, PATCH and DELETE. It belongs to\nthe current user: fetch a new one after signing in or out.",
         "operationId": "GetAntiforgeryToken",
         "responses": {
           "200": {
