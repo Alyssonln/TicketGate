@@ -8,6 +8,7 @@ using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
 using TicketGate.Application;
 using TicketGate.Application.Abstractions;
+using TicketGate.Application.Orders;
 using TicketGate.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddInfrastructure();
 builder.Services.AddApplication();
+builder.Services.AddOptions<OrderOptions>().BindConfiguration(OrderOptions.Section);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();

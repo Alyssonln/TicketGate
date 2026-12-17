@@ -18,7 +18,13 @@ internal static class FailureResults
         }
 
         var problem = controller.Problem(statusCode: StatusCode(failure.Kind), title: failure.Message);
-        ((ProblemDetails)problem.Value!).Extensions["code"] = failure.Code;
+        var details = (ProblemDetails)problem.Value!;
+        details.Extensions["code"] = failure.Code;
+        foreach (var (key, value) in failure.Data)
+        {
+            details.Extensions[key] = value;
+        }
+
         return problem;
     }
 
@@ -30,6 +36,7 @@ internal static class FailureResults
         FailureKind.Conflict => StatusCodes.Status409Conflict,
         FailureKind.Unprocessable => StatusCodes.Status422UnprocessableEntity,
         FailureKind.Locked => StatusCodes.Status423Locked,
+        FailureKind.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

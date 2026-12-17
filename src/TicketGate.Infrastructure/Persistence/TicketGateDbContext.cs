@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TicketGate.Application.Auditing;
 using TicketGate.Domain.Events;
+using TicketGate.Domain.Orders;
 using TicketGate.Infrastructure.Identity;
 using TicketGate.Infrastructure.Images;
 
@@ -16,6 +17,8 @@ public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> op
     public const string ConnectionStringName = "ticketgate";
 
     public DbSet<Event> Events => Set<Event>();
+
+    public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 

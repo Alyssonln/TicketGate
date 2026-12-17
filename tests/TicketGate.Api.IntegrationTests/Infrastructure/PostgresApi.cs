@@ -27,8 +27,10 @@ public sealed class PostgresApi : IAsyncLifetime
     {
         await _database.StartAsync();
         // Many tests sign in from the same (unknown) address: the account rate limit is tested on its own.
+        // The container accepts 100 connections; the concurrency suite fires hundreds of requests at once,
+        // which wait (up to a minute) for one of these instead of being refused.
         _factory = new TicketGateApiFactory(
-            _database.GetConnectionString(),
+            _database.GetConnectionString() + ";Maximum Pool Size=40;Timeout=60",
             new Dictionary<string, string?> { ["RateLimiting:Account:PermitLimit"] = "100000" });
 
         await using var scope = Factory.Services.CreateAsyncScope();
@@ -48,6 +50,7 @@ public sealed class PostgresApi : IAsyncLifetime
         }
 
         Factory.ResetClock();
+        Factory.PixGateway.Reset();
     }
 
     /// <summary>Returns null while the schema has no tables yet: Respawn refuses to run on an empty schema.</summary>

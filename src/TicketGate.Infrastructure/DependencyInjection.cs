@@ -1,17 +1,22 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Accounts;
 using TicketGate.Application.Auditing;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
 using TicketGate.Application.Images;
+using TicketGate.Application.Orders;
+using TicketGate.Application.Payments;
 using TicketGate.Infrastructure.Auditing;
 using TicketGate.Infrastructure.Catalog;
 using TicketGate.Infrastructure.Health;
 using TicketGate.Infrastructure.Identity;
 using TicketGate.Infrastructure.Images;
+using TicketGate.Infrastructure.Orders;
+using TicketGate.Infrastructure.Payments;
 using TicketGate.Infrastructure.Persistence;
 
 namespace TicketGate.Infrastructure;
@@ -50,6 +55,18 @@ public static class DependencyInjection
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
         builder.Services.AddScoped<IAuditLog, AuditLog>();
         builder.Services.AddScoped<IImageStorage, PostgresImageStorage>();
+        builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+
+        // The Pix provider over HTTP. With Aspire, BaseUrl is the service name and service discovery resolves it.
+        builder.Services.AddOptions<PixGatewayOptions>().BindConfiguration(PixGatewayOptions.Section);
+        builder.Services.AddHttpClient<IPixGateway, HttpPixGateway>((services, client) =>
+        {
+            var baseUrl = services.GetRequiredService<IOptions<PixGatewayOptions>>().Value.BaseUrl;
+            if (baseUrl is not null)
+            {
+                client.BaseAddress = baseUrl.AbsoluteUri.EndsWith('/') ? baseUrl : new Uri(baseUrl.AbsoluteUri + "/");
+            }
+        });
 
         return builder;
     }

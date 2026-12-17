@@ -1,0 +1,37 @@
+namespace TicketGate.Api.IntegrationTests.Orders;
+
+/// <summary>The JSON contract of <c>POST /api/orders</c>.</summary>
+public sealed record PlaceOrderBody(Guid EventId, IReadOnlyList<PlaceOrderItemBody> Items);
+
+public sealed record PlaceOrderItemBody(Guid TicketTypeId, int Quantity);
+
+/// <summary>The JSON contract of an Order, as its Buyer sees it.</summary>
+public sealed record OrderBody(
+    Guid Id,
+    string Code,
+    string Status,
+    Guid EventId,
+    string EventName,
+    string Venue,
+    string City,
+    string State,
+    string TimeZone,
+    DateTimeOffset EventStartsAt,
+    IReadOnlyList<OrderItemBody> Items,
+    decimal Total,
+    DateTimeOffset ExpiresAt,
+    OrderChargeBody? Charge);
+
+public sealed record OrderItemBody(Guid TicketTypeId, string TicketTypeName, decimal UnitPrice, int Quantity, decimal Subtotal);
+
+public sealed record OrderChargeBody(string PixCopiaECola, DateTimeOffset ExpiresAt);
+
+/// <summary>A refused Order's problem, with what the Buyer needs to adjust.</summary>
+public sealed record OrderProblemBody(
+    int Status,
+    string Title,
+    string Code,
+    IReadOnlyList<RemainingStockBody>? Remaining,
+    int? CanStillBuy);
+
+public sealed record RemainingStockBody(Guid TicketTypeId, string Name, int Available);

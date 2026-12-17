@@ -1,4 +1,5 @@
 import type { TicketTypeAvailability } from '../../api/generated/model';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
 import { formatBrl } from './format';
 import { LowStock } from './LowStock';
@@ -9,15 +10,21 @@ export type PriceOrder = 'asc' | 'desc';
 /**
  * The Ticket Types of an Event ordered by price, each with its unit price and the total for the chosen
  * quantity. Types without enough stock for that quantity are shown but disabled ("indisponível para N").
+ * Once a quantity is chosen, each available type can be bought (`onBuy`).
  */
 export function TicketTypeList({
   ticketTypes,
   quantity,
   order,
+  onBuy,
+  buying = false,
 }: {
   ticketTypes: TicketTypeAvailability[];
   quantity: number | null;
   order: PriceOrder;
+  onBuy?: (ticketType: TicketTypeAvailability) => void;
+  /** While an Order is being placed: no second one. */
+  buying?: boolean;
 }) {
   const sorted = ticketTypes.toSorted((a, b) => (order === 'asc' ? a.price - b.price : b.price - a.price));
 
@@ -55,6 +62,17 @@ export function TicketTypeList({
                 {quantity === null ? 'por ingresso' : `${formatBrl(ticketType.price * quantity)} no total`}
               </div>
             </div>
+            {onBuy && quantity !== null && !disabled && (
+              <Button
+                aria-label={`Comprar ${ticketType.name}`}
+                disabled={buying}
+                onClick={() => {
+                  onBuy(ticketType);
+                }}
+              >
+                Comprar
+              </Button>
+            )}
           </li>
         );
       })}

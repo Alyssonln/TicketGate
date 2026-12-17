@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using TicketGate.Application.Payments;
 
 namespace TicketGate.Api.IntegrationTests.Infrastructure;
 
@@ -34,6 +36,9 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
     /// </summary>
     public void ResetClock() => Clock = new FakeTimeProvider(InitialTime);
 
+    /// <summary>The Pix provider the API talks to: a double the tests inspect and control.</summary>
+    public PixGatewayDouble PixGateway { get; } = new();
+
     /// <summary>Optional directory served as the API's web root (where the built SPA lives in production).</summary>
     public string? WebRoot { get; init; }
 
@@ -52,7 +57,12 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<TimeProvider>(new CurrentClock(this));
+            var clock = new CurrentClock(this);
+            services.AddSingleton<TimeProvider>(clock);
+            PixGateway.Clock = clock;
+            services.AddSingleton<IPixGateway>(PixGateway);
+            // Hashing passwords at full strength makes signing up hundreds of Buyers slow; nothing here tests it.
+            services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
         });
     }
 

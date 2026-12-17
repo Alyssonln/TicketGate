@@ -8,6 +8,7 @@ import { EventCover } from './EventCover';
 import { formatEventDate, formatEventTime } from './format';
 import { QuantityDialog } from './QuantityDialog';
 import { okBody } from './responses';
+import { usePlaceOrder } from '../orders/usePlaceOrder';
 import { salesNotice } from './salesStatus';
 import { TicketTypeList, type PriceOrder } from './TicketTypeList';
 
@@ -56,6 +57,7 @@ function EventView({ event }: { event: EventDetails }) {
   // The question comes first: the dialog opens on arrival while sales are open.
   const [dialogOpen, setDialogOpen] = useState(salesOpen);
   const [order, setOrder] = useState<PriceOrder>('asc');
+  const placing = usePlaceOrder(event.id, quantity);
   const notice = salesNotice(event);
   const words = event.name.split(' ');
   const lastWord = words.pop();
@@ -127,7 +129,21 @@ function EventView({ event }: { event: EventDetails }) {
               </select>
             </div>
             <div className="mt-6">
-              <TicketTypeList ticketTypes={event.ticketTypes} quantity={quantity} order={order} />
+              {placing.refusal && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-card border-2 border-destructive bg-card p-4 font-semibold"
+                >
+                  {placing.refusal}
+                </p>
+              )}
+              <TicketTypeList
+                ticketTypes={event.ticketTypes}
+                quantity={quantity}
+                order={order}
+                buying={placing.buying}
+                onBuy={(ticketType) => void placing.buy(ticketType)}
+              />
             </div>
             <QuantityDialog
               open={dialogOpen}

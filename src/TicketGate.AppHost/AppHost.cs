@@ -6,12 +6,12 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("ticketgate");
 
-// The Fake Pix Gateway is another app with its own database; the platform will reach it only over HTTP,
+// The Fake Pix Gateway is another app with its own database; the platform reaches it only over HTTP,
 // with this API key. Override it with `dotnet user-secrets set Parameters:fakepix-api-key <value>`.
 var fakePixDatabase = postgres.AddDatabase("fakepix");
 var fakePixApiKey = builder.AddParameter("fakepix-api-key", "dev-fakepix-key", secret: true);
 
-builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
+var fakePixGateway = builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
     .WithReference(fakePixDatabase)
     .WithEnvironment("FakePix__ApiKey", fakePixApiKey)
     .WaitFor(fakePixDatabase)
@@ -32,6 +32,10 @@ var migrations = builder.AddDotnetProject("migrations", "../TicketGate.Migration
 
 var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.csproj")
     .WithReference(database)
+    // The Pix provider: found by service discovery, authenticated with the shared API key.
+    .WithReference(fakePixGateway)
+    .WithEnvironment("PixGateway__BaseUrl", "https+http://fakepix-gateway")
+    .WithEnvironment("PixGateway__ApiKey", fakePixApiKey)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();

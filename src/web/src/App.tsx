@@ -8,6 +8,7 @@ import { RequireAuth } from './features/account/RequireAuth';
 import { SessionExpiryWatcher } from './features/account/SessionExpiryWatcher';
 import { EventPage } from './features/catalog/EventPage';
 import { HomePage } from './features/catalog/HomePage';
+import { CheckoutPage } from './features/orders/CheckoutPage';
 import { MyTicketsPage } from './features/tickets/MyTicketsPage';
 
 // The Administrator's area is a separate chunk: Buyers never download it.
@@ -33,6 +34,7 @@ export function App() {
           <Route path="cadastro" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route path="meus-ingressos" element={<MyTicketsPage />} />
+            <Route path="pedidos/:id" element={<CheckoutPage />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Route>

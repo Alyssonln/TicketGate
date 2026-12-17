@@ -5,6 +5,7 @@ using TicketGate.Application.Admin;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
 using TicketGate.Application.Images;
+using TicketGate.Application.Orders;
 
 namespace TicketGate.Application;
 
@@ -33,6 +34,10 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<PublishEventDraftCommand, Result>, PublishEventDraftHandler>();
 
         services.AddScoped<IQueryHandler<GetImageQuery, StoredImage?>, GetImageHandler>();
+
+        services.AddScoped<ICommandHandler<PlaceOrderCommand, Result<PlacedOrder>>, PlaceOrderHandler>();
+        services.AddScoped<IQueryHandler<GetOrderQuery, OrderDetails?>, GetOrderHandler>();
+        services.AddScoped<ICommandHandler<CancelOrderCommand, Result<OrderDetails>>, CancelOrderHandler>();
 
         return services;
     }

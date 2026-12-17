@@ -17,8 +17,8 @@ internal sealed class Browser(HttpClient client)
     public Task<HttpResponseMessage> GetAsync(string url) =>
         client.GetAsync(new Uri(url, UriKind.Relative), TestContext.Current.CancellationToken);
 
-    public Task<HttpResponseMessage> PostAsync(string url, object? body = null) =>
-        SendAsync(HttpMethod.Post, url, body is null ? null : JsonContent.Create(body));
+    public Task<HttpResponseMessage> PostAsync(string url, object? body = null, IReadOnlyDictionary<string, string>? headers = null) =>
+        SendAsync(HttpMethod.Post, url, body is null ? null : JsonContent.Create(body), headers);
 
     public Task<HttpResponseMessage> PutAsync(string url, object body) =>
         SendAsync(HttpMethod.Put, url, JsonContent.Create(body));
@@ -32,12 +32,17 @@ internal sealed class Browser(HttpClient client)
         return SendAsync(HttpMethod.Put, url, form);
     }
 
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, HttpContent? content)
+    public async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string url, HttpContent? content, IReadOnlyDictionary<string, string>? headers = null)
     {
         _antiforgeryToken ??= await FetchAntiforgeryTokenAsync();
 
         using var request = new HttpRequestMessage(method, new Uri(url, UriKind.Relative)) { Content = content };
         request.Headers.Add(AntiforgeryHeader, _antiforgeryToken);
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            request.Headers.Add(name, value);
+        }
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         // The token is bound to the user: signing in or out makes it stale, as the SPA knows.

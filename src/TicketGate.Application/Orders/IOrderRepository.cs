@@ -1,0 +1,67 @@
+using TicketGate.Domain.Orders;
+
+namespace TicketGate.Application.Orders;
+
+/// <summary>How many units of a Ticket Type are left, told to a Buyer who asked for more.</summary>
+public sealed record RemainingStock(Guid TicketTypeId, string Name, int Available);
+
+/// <summary>What happened when an Order tried to take its stock.</summary>
+public abstract record PlacementOutcome
+{
+    private PlacementOutcome()
+    {
+    }
+
+    /// <summary>The Order and its stock were saved together.</summary>
+    public sealed record Placed : PlacementOutcome;
+
+    /// <summary>Some Ticket Type had too few units: nothing was taken.</summary>
+    public sealed record OutOfStock(IReadOnlyList<RemainingStock> Remaining) : PlacementOutcome;
+
+    /// <summary>The Buyer already had an Order awaiting payment for this Event (placed at the same moment).</summary>
+    public sealed record PendingExists : PlacementOutcome;
+
+    /// <summary>The Buyer already used this idempotency key (the same request, at the same moment).</summary>
+    public sealed record DuplicateRequest : PlacementOutcome;
+
+    /// <summary>Another Order has this code; draw another one.</summary>
+    public sealed record CodeTaken : PlacementOutcome;
+}
+
+/// <summary>
+/// Port: Orders and the stock they reserve. Taking and returning stock happen with the status change, in one
+/// transaction, through conditional UPDATEs (ADR 0002): only the caller that wins a transition moves stock.
+/// </summary>
+public interface IOrderRepository
+{
+    /// <summary>
+    /// Takes each item's units (all or none, Ticket Types in id order) and saves the Order, in one transaction.
+    /// </summary>
+    Task<PlacementOutcome> PlaceAsync(Order order, CancellationToken cancellationToken);
+
+    /// <summary>Keeps the Charge attached to the Order, with the Reservation's end that follows from it.</summary>
+    Task SaveChargeAsync(Order order, CancellationToken cancellationToken);
+
+    /// <summary>The Order if it is this Buyer's; another Buyer's is as good as missing.</summary>
+    Task<Order?> FindForBuyerAsync(Guid orderId, Guid buyerId, CancellationToken cancellationToken);
+
+    Task<Order?> FindByIdempotencyKeyAsync(Guid buyerId, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>The Buyer's Order awaiting payment for this Event (at most one), expired or not.</summary>
+    Task<Order?> FindAwaitingPaymentAsync(Guid buyerId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tickets the Buyer owns for this Event, for the purchase limit. Until Tickets exist (issued on payment),
+    /// these are the units of the Buyer's paid Orders.
+    /// </summary>
+    Task<int> CountTicketsOwnedAsync(Guid buyerId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Awaiting payment → Cancelled, returning its stock, if it is still awaiting payment and not expired at
+    /// <paramref name="now"/>. False when another transition got there first.
+    /// </summary>
+    Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Awaiting payment → Expired, returning its stock, if it is past its expiry at <paramref name="now"/>.</summary>
+    Task<bool> ExpireAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
+}

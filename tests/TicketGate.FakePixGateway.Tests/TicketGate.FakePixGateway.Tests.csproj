@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TicketGate.FakePixGateway\TicketGate.FakePixGateway.csproj" />
+    <!-- The platform's adapter is checked against the real gateway. -->
+    <ProjectReference Include="..\..\src\TicketGate.Infrastructure\TicketGate.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
