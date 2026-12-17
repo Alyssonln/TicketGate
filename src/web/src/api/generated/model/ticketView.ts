@@ -20,4 +20,10 @@ export interface TicketView {
   status: TicketStatus;
   /** @nullable */
   qrCode: string | null;
+  /** @nullable */
+  holderName: string | null;
+  /** @nullable */
+  holderCpf: string | null;
+  /** @nullable */
+  checkedInAt: string | null;
 }

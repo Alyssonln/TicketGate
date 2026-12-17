@@ -9,7 +9,7 @@ import * as zod from 'zod';
 
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export const ListMyTicketsResponseItem = zod.object({
   "id": zod.uuid(),
@@ -23,7 +23,65 @@ export const ListMyTicketsResponseItem = zod.object({
   "eventStartsAt": zod.iso.datetime({"offset":true}),
   "ticketTypeName": zod.string(),
   "status": zod.enum(['Valid', 'CheckedIn', 'CancellationRequested', 'Cancelled']),
-  "qrCode": zod.string().nullable()
+  "qrCode": zod.string().nullable(),
+  "holderName": zod.string().nullable(),
+  "holderCpf": zod.string().nullable(),
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
 })
 export const ListMyTicketsResponse = zod.array(ListMyTicketsResponseItem)
+
+/**
+ * @summary Sets or changes who will use the Ticket (its Holder), until the Event starts.
+ */
+export const SetTicketHolderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const SetTicketHolderBody = zod.object({
+  "name": zod.string().nullish().describe('The Holder\'s name, up to 100 characters.'),
+  "cpf": zod.string().nullish().describe('The Holder\'s CPF, with or without dots and dash; its check digits must be right. Null (or absent) keeps the\ncurrent one; empty removes it.')
+}).describe('Who will use a Ticket. Both are optional: a blank name clears it; see string? SetTicketHolderRequest.Cpf for the CPF.')
+
+export const SetTicketHolderResponse = zod.object({
+  "id": zod.uuid(),
+  "orderCode": zod.string(),
+  "eventId": zod.uuid(),
+  "eventName": zod.string(),
+  "venue": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "timeZone": zod.string(),
+  "eventStartsAt": zod.iso.datetime({"offset":true}),
+  "ticketTypeName": zod.string(),
+  "status": zod.enum(['Valid', 'CheckedIn', 'CancellationRequested', 'Cancelled']),
+  "qrCode": zod.string().nullable(),
+  "holderName": zod.string().nullable(),
+  "holderCpf": zod.string().nullable(),
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
+})
+
+/**
+ * @summary Gives the Ticket a new QR; the previous one stops working at once.
+ */
+export const RegenerateTicketQrParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RegenerateTicketQrResponse = zod.object({
+  "id": zod.uuid(),
+  "orderCode": zod.string(),
+  "eventId": zod.uuid(),
+  "eventName": zod.string(),
+  "venue": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "timeZone": zod.string(),
+  "eventStartsAt": zod.iso.datetime({"offset":true}),
+  "ticketTypeName": zod.string(),
+  "status": zod.enum(['Valid', 'CheckedIn', 'CancellationRequested', 'Cancelled']),
+  "qrCode": zod.string().nullable(),
+  "holderName": zod.string().nullable(),
+  "holderCpf": zod.string().nullable(),
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
+})
 

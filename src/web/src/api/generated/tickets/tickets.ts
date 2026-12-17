@@ -5,23 +5,29 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ProblemDetails,
-  TicketView
+  SetTicketHolderRequest,
+  TicketView,
+  ValidationProblemDetails
 } from '../model';
 
 import { apiFetch } from '../../apiFetch';
@@ -29,6 +35,26 @@ import { apiFetch } from '../../apiFetch';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -80,7 +106,7 @@ export const getListMyTicketsUrl = () => {
 
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export const listMyTickets = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listMyTicketsResponse> => {
 
@@ -129,7 +155,7 @@ export type ListMyTicketsQueryError = ProblemDetails
 
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets>>, TError = ProblemDetails>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTickets>>, TError, TData>> & Pick<
@@ -143,7 +169,7 @@ export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMyTickets>>, TError> }
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets>>, TError = ProblemDetails>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTickets>>, TError, TData>> & Pick<
@@ -157,7 +183,7 @@ export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMyTickets>>, TError> }
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets>>, TError = ProblemDetails>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTickets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
@@ -165,7 +191,7 @@ export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMyTickets>>, TError> }
 /**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
-encodes, only while it is Valid.
+encodes, only while it is Valid; `holderCpf` is always masked.
  */
 export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets>>, TError = ProblemDetails>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyTickets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
@@ -184,3 +210,219 @@ export function useListMyTickets<TData = Awaited<ReturnType<typeof listMyTickets
 
 
 
+export type setTicketHolderResponse200 = {
+  data: TicketView
+  status: 200
+}
+
+export type setTicketHolderResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type setTicketHolderResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type setTicketHolderResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type setTicketHolderResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type setTicketHolderResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type setTicketHolderResponseSuccess = (setTicketHolderResponse200) & {
+  headers: Headers;
+};
+export type setTicketHolderResponseError = (setTicketHolderResponse400 | setTicketHolderResponse401 | setTicketHolderResponse403 | setTicketHolderResponse404 | setTicketHolderResponse409) & {
+  headers: Headers;
+};
+
+export type setTicketHolderResponse = (setTicketHolderResponseSuccess | setTicketHolderResponseError)
+
+export const getSetTicketHolderUrl = (id: string,) => {
+
+
+
+
+  return `/api/tickets/${id}/holder`
+}
+
+/**
+ * @summary Sets or changes who will use the Ticket (its Holder), until the Event starts.
+ */
+export const setTicketHolder = async (id: string,
+    setTicketHolderRequest: SetTicketHolderRequest, options?: Parameters<typeof apiFetch>[1]): Promise<setTicketHolderResponse> => {
+
+  return apiFetch<setTicketHolderResponse>(getSetTicketHolderUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setTicketHolderRequest)
+  }
+);}
+
+
+
+
+
+export const getSetTicketHolderMutationKey = () => ['setTicketHolder'] as const;
+
+export const getSetTicketHolderMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTicketHolder>>, TError,SetTicketHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTicketHolder>>, TError,SetTicketHolderMutationVariables, TContext> => {
+
+const mutationKey = getSetTicketHolderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTicketHolder>>, SetTicketHolderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setTicketHolder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTicketHolderMutationResult = NonNullable<Awaited<ReturnType<typeof setTicketHolder>>>
+    export type SetTicketHolderMutationBody = SetTicketHolderRequest
+    export type SetTicketHolderMutationError = ValidationProblemDetails | ProblemDetails
+    export type SetTicketHolderMutationVariables = {id: string;data: SetTicketHolderRequest}
+
+    /** @summary Sets or changes who will use the Ticket (its Holder), until the Event starts. */
+export const useSetTicketHolder = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTicketHolder>>, TError,SetTicketHolderMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setTicketHolder>>,
+        TError,
+        SetTicketHolderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTicketHolderMutationOptions(options), queryClient);
+    }
+    export type regenerateTicketQrResponse200 = {
+  data: TicketView
+  status: 200
+}
+
+export type regenerateTicketQrResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type regenerateTicketQrResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type regenerateTicketQrResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type regenerateTicketQrResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type regenerateTicketQrResponseSuccess = (regenerateTicketQrResponse200) & {
+  headers: Headers;
+};
+export type regenerateTicketQrResponseError = (regenerateTicketQrResponse401 | regenerateTicketQrResponse403 | regenerateTicketQrResponse404 | regenerateTicketQrResponse409) & {
+  headers: Headers;
+};
+
+export type regenerateTicketQrResponse = (regenerateTicketQrResponseSuccess | regenerateTicketQrResponseError)
+
+export const getRegenerateTicketQrUrl = (id: string,) => {
+
+
+
+
+  return `/api/tickets/${id}/qr`
+}
+
+/**
+ * @summary Gives the Ticket a new QR; the previous one stops working at once.
+ */
+export const regenerateTicketQr = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<regenerateTicketQrResponse> => {
+
+  return apiFetch<regenerateTicketQrResponse>(getRegenerateTicketQrUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRegenerateTicketQrMutationKey = () => ['regenerateTicketQr'] as const;
+
+export const getRegenerateTicketQrMutationOptions = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateTicketQr>>, TError,RegenerateTicketQrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateTicketQr>>, TError,RegenerateTicketQrMutationVariables, TContext> => {
+
+const mutationKey = getRegenerateTicketQrMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateTicketQr>>, RegenerateTicketQrMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  regenerateTicketQr(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegenerateTicketQrMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateTicketQr>>>
+
+    export type RegenerateTicketQrMutationError = ProblemDetails
+    export type RegenerateTicketQrMutationVariables = {id: string}
+
+    /** @summary Gives the Ticket a new QR; the previous one stops working at once. */
+export const useRegenerateTicketQr = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateTicketQr>>, TError,RegenerateTicketQrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof regenerateTicketQr>>,
+        TError,
+        RegenerateTicketQrMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegenerateTicketQrMutationOptions(options), queryClient);
+    }

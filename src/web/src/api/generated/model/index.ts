@@ -32,6 +32,7 @@ export * from './problemDetails';
 export * from './publicationRequirement';
 export * from './registerRequest';
 export * from './salesStatus';
+export * from './setTicketHolderRequest';
 export * from './stream';
 export * from './ticketStatus';
 export * from './ticketTypeAvailability';

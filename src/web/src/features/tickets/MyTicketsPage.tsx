@@ -1,8 +1,24 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
-import { useListMyTickets } from '../../api/generated/tickets/tickets';
+import {
+  getListMyTicketsQueryKey,
+  regenerateTicketQr,
+  setTicketHolder,
+  useListMyTickets,
+} from '../../api/generated/tickets/tickets';
 import type { TicketStatus, TicketView } from '../../api/generated/model';
 import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import { FormField } from '../account/FormField';
 import { formatEventDate, formatEventTime } from '../catalog/format';
 import { okBody } from '../catalog/responses';
 
@@ -50,8 +66,27 @@ export function MyTicketsPage() {
   );
 }
 
+/** "Utilizado em 20/03/2027 às 21:42", at the venue's time zone; the bare status otherwise. */
+function statusText(ticket: TicketView): string {
+  const checkedInAt = ticket.checkedInAt;
+  if (ticket.status === 'CheckedIn' && checkedInAt) {
+    const at = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('pt-BR', { ...options, timeZone: ticket.timeZone }).format(
+        new Date(checkedInAt),
+      );
+    return `Utilizado em ${at({ day: '2-digit', month: '2-digit', year: 'numeric' })} às ${at({ hour: '2-digit', minute: '2-digit' })}`;
+  }
+  return statusLabels[ticket.status];
+}
+
 function TicketCard({ ticket }: { ticket: TicketView }) {
   const headingId = `ingresso-${ticket.id}`;
+  const [notice, setNotice] = useState<string | null>(null);
+  // When the page opened: the API refuses a change after the Event starts anyway.
+  const [openedAt] = useState(() => Date.now());
+  const valid = ticket.status === 'Valid';
+  const canChangeHolder = valid && openedAt < new Date(ticket.eventStartsAt).getTime();
+
   return (
     <article
       aria-labelledby={headingId}
@@ -68,18 +103,219 @@ function TicketCard({ ticket }: { ticket: TicketView }) {
         <p className="mt-3 font-semibold">{ticket.ticketTypeName}</p>
         <p className="font-mono text-sm">{`Pedido ${ticket.orderCode}`}</p>
         <p className="mt-3 inline-block rounded-button border-2 border-border px-2 py-0.5 text-sm font-semibold">
-          {statusLabels[ticket.status]}
+          {statusText(ticket)}
         </p>
+        <Holder ticket={ticket} editable={canChangeHolder} />
+        {notice && (
+          <p role="status" className="mt-3 text-sm font-semibold">
+            {notice}
+          </p>
+        )}
       </div>
-      {ticket.status === 'Valid' && ticket.qrCode && (
-        <QRCodeSVG
-          value={ticket.qrCode}
-          size={160}
-          role="img"
-          aria-label="QR code do ingresso"
-          className="shrink-0 self-center"
-        />
+      {valid && ticket.qrCode && (
+        <div className="flex shrink-0 flex-col items-center gap-3 self-center">
+          <QRCodeSVG value={ticket.qrCode} size={160} role="img" aria-label="QR code do ingresso" />
+          <RegenerateQr
+            ticketId={ticket.id}
+            onDone={() => {
+              setNotice('Novo QR gerado. O anterior não vale mais.');
+            }}
+          />
+        </div>
       )}
     </article>
+  );
+}
+
+function holderText(ticket: TicketView): string {
+  if (!ticket.holderName && !ticket.holderCpf) {
+    return 'Titular não definido';
+  }
+  return ['Titular: ' + (ticket.holderName ?? 'sem nome'), ticket.holderCpf && `CPF ${ticket.holderCpf}`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+type HolderErrors = { name?: string; cpf?: string; form?: string };
+
+interface HolderForm {
+  name: string;
+  cpf: string;
+  removeCpf: boolean;
+}
+
+/** Who will use the Ticket, and (until the Event starts) a form to say so. */
+function Holder({ ticket, editable }: { ticket: TicketView; editable: boolean }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [errors, setErrors] = useState<HolderErrors>({});
+  const save = useMutation({
+    mutationFn: (body: { name: string; cpf: string | null }) => setTicketHolder(ticket.id, body),
+    onSuccess: async (response) => {
+      if (response.status === 200) {
+        setEditing(false);
+        setErrors({});
+        await queryClient.invalidateQueries({ queryKey: getListMyTicketsQueryKey() });
+      } else if (response.status === 400) {
+        const fieldErrors = response.data.errors ?? {};
+        const first = (field: string) =>
+          Object.hasOwn(fieldErrors, field) ? fieldErrors[field][0] : undefined;
+        setErrors({ name: first('Name'), cpf: first('Cpf') });
+      } else {
+        setErrors({ form: response.data.title ?? 'Não foi possível salvar o titular.' });
+      }
+    },
+    onError: () => {
+      setErrors({ form: 'Não foi possível salvar o titular. Tente de novo em instantes.' });
+    },
+  });
+
+  const form = useForm<HolderForm>();
+  // The API never sends the CPF back unmasked: a blank field keeps it (null), "Remover o CPF" sends an empty one.
+  const submit = form.handleSubmit(({ name, cpf, removeCpf }) => {
+    save.mutate({ name, cpf: removeCpf ? '' : cpf.trim() || null });
+  });
+
+  if (!editing) {
+    return (
+      <div className="mt-3 text-sm">
+        <p>{holderText(ticket)}</p>
+        {editable && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => {
+              form.reset({ name: ticket.holderName ?? '', cpf: '', removeCpf: false });
+              setEditing(true);
+            }}
+          >
+            {ticket.holderName || ticket.holderCpf ? 'Alterar titular' : 'Definir titular'}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className="mt-3 space-y-3"
+      aria-label="Titular do ingresso"
+    >
+      <FormField
+        id={`titular-nome-${ticket.id}`}
+        {...form.register('name')}
+        label="Nome do titular"
+        maxLength={100}
+        autoComplete="name"
+        error={errors.name}
+      />
+      <FormField
+        id={`titular-cpf-${ticket.id}`}
+        {...form.register('cpf')}
+        label="CPF do titular"
+        inputMode="numeric"
+        placeholder="000.000.000-00"
+        maxLength={14}
+        error={errors.cpf}
+      />
+      {ticket.holderCpf ? (
+        <>
+          <p className="text-xs text-muted-foreground">{`CPF atual: ${ticket.holderCpf}. Deixe em branco para mantê-lo.`}</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...form.register('removeCpf')} />
+            Remover o CPF
+          </label>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">Ambos são opcionais. O CPF fica sempre mascarado.</p>
+      )}
+      {errors.form && (
+        <p role="alert" className="text-sm font-semibold text-destructive">
+          {errors.form}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={save.isPending}>
+          Salvar titular
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setEditing(false);
+            setErrors({});
+          }}
+        >
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Swaps a QR that may have leaked for a new one, after the Buyer confirms. */
+function RegenerateQr({ ticketId, onDone }: { ticketId: string; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const regenerate = useMutation({
+    mutationFn: () => regenerateTicketQr(ticketId),
+    onSuccess: async (response) => {
+      if (response.status !== 200) {
+        setFailed(true);
+        return;
+      }
+      setOpen(false);
+      onDone();
+      await queryClient.invalidateQueries({ queryKey: getListMyTicketsQueryKey() });
+    },
+    onError: () => {
+      setFailed(true);
+    },
+  });
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setFailed(false);
+          setOpen(true);
+        }}
+      >
+        Gerar novo QR
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Gerar novo QR?</DialogTitle>
+          <DialogDescription>
+            Use se achar que o QR vazou. O QR atual deixa de funcionar na hora, inclusive prints e cópias.
+          </DialogDescription>
+          {failed && (
+            <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
+              Não foi possível gerar um novo QR. Tente de novo em instantes.
+            </p>
+          )}
+          <div className="mt-6 flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="ghost">Manter o atual</Button>
+            </DialogClose>
+            <Button
+              disabled={regenerate.isPending}
+              onClick={() => {
+                regenerate.mutate();
+              }}
+            >
+              Gerar novo QR
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

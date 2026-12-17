@@ -34,7 +34,7 @@ public sealed record OrderProblemBody(
     IReadOnlyList<RemainingStockBody>? Remaining,
     int? CanStillBuy);
 
-/// <summary>The JSON contract of a Ticket in "Meus ingressos"; <see cref="QrCode"/> only while it is Valid.</summary>
+/// <summary>The JSON contract of a Ticket in "Meus ingressos"; <see cref="QrCode"/> only while it is Valid; the Holder's CPF only masked.</summary>
 public sealed record TicketBody(
     Guid Id,
     string OrderCode,
@@ -47,6 +47,9 @@ public sealed record TicketBody(
     DateTimeOffset EventStartsAt,
     string TicketTypeName,
     string Status,
-    string? QrCode);
+    string? QrCode,
+    string? HolderName,
+    string? HolderCpf,
+    DateTimeOffset? CheckedInAt);
 
 public sealed record RemainingStockBody(Guid TicketTypeId, string Name, int Available);

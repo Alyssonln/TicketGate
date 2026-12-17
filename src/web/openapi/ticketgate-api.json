@@ -10,7 +10,7 @@
         "tags": [
           "Tickets"
         ],
-        "summary": "The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR\nencodes, only while it is Valid.",
+        "summary": "The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR\nencodes, only while it is Valid; `holderCpf` is always masked.",
         "operationId": "ListMyTickets",
         "responses": {
           "401": {
@@ -42,6 +42,180 @@
                   "items": {
                     "$ref": "#/components/schemas/TicketView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/{id}/holder": {
+      "put": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Sets or changes who will use the Ticket (its Holder), until the Event starts.",
+        "operationId": "SetTicketHolder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTicketHolderRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTicketHolderRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTicketHolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The CPF's check digits are wrong, or the name is too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Ticket of this Buyer has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Event has started (EventStarted), or the Ticket is no longer Valid (TicketNotValid).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/{id}/qr": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Gives the Ticket a new QR; the previous one stops working at once.",
+        "operationId": "RegenerateTicketQr",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Ticket of this Buyer has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Ticket is no longer Valid (TicketNotValid).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2068,6 +2242,26 @@
           "Closed"
         ]
       },
+      "SetTicketHolderRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Holder's name, up to 100 characters."
+          },
+          "cpf": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Holder's CPF, with or without dots and dash; its check digits must be right. Null (or absent) keeps the\ncurrent one; empty removes it."
+          }
+        },
+        "description": "Who will use a Ticket. Both are optional: a blank name clears it; see string? SetTicketHolderRequest.Cpf for the CPF."
+      },
       "Stream": {
         "type": "string",
         "format": "binary"
@@ -2157,7 +2351,10 @@
           "eventStartsAt",
           "ticketTypeName",
           "status",
-          "qrCode"
+          "qrCode",
+          "holderName",
+          "holderCpf",
+          "checkedInAt"
         ],
         "type": "object",
         "properties": {
@@ -2202,6 +2399,25 @@
               "null",
               "string"
             ]
+          },
+          "holderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holderCpf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkedInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

@@ -14,14 +14,17 @@ import type {
 } from 'msw';
 
 import type {
+  SetTicketHolderRequest,
   TicketView
 } from '../model';
 
 import {
-  getListMyTicketsResponseMock
+  getListMyTicketsResponseMock,
+  getRegenerateTicketQrResponseMock,
+  getSetTicketHolderResponseMock
 } from './tickets.faker';
 
-export { getListMyTicketsResponseMock } from './tickets.faker';
+export { getListMyTicketsResponseMock, getSetTicketHolderResponseMock, getRegenerateTicketQrResponseMock } from './tickets.faker';
 
 
 export const getListMyTicketsMockHandler = (overrideResponse?: TicketView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TicketView[]> | TicketView[]), options?: RequestHandlerOptions) => {
@@ -35,6 +38,32 @@ export const getListMyTicketsMockHandler = (overrideResponse?: TicketView[] | ((
       })
   }, options)
 }
+
+export const getSetTicketHolderMockHandler = (overrideResponse?: TicketView | ((info: Parameters<HttpResponseResolver<{ id: string }, SetTicketHolderRequest>>[0]) => Promise<TicketView> | TicketView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, SetTicketHolderRequest>('*/api/tickets/:id/holder', async (info: Parameters<HttpResponseResolver<{ id: string }, SetTicketHolderRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetTicketHolderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRegenerateTicketQrMockHandler = (overrideResponse?: TicketView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<TicketView> | TicketView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/tickets/:id/qr', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRegenerateTicketQrResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getTicketsMock = () => [
-  getListMyTicketsMockHandler()
+  getListMyTicketsMockHandler(),
+  getSetTicketHolderMockHandler(),
+  getRegenerateTicketQrMockHandler()
 ]

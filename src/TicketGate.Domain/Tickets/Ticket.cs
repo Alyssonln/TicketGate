@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using TicketGate.Domain.Events;
 using TicketGate.Domain.Orders;
 
 namespace TicketGate.Domain.Tickets;
@@ -24,6 +25,8 @@ public sealed class Ticket
 {
     /// <summary>128 bits in base64url, without padding.</summary>
     public const int MinimumTokenLength = 22;
+
+    public const int MaxHolderNameLength = 100;
 
     private Ticket()
     {
@@ -52,6 +55,15 @@ public sealed class Ticket
 
     public DateTimeOffset IssuedAt { get; private set; }
 
+    /// <summary>The Holder's name, if the Buyer said who will use this Ticket.</summary>
+    public string? HolderName { get; private set; }
+
+    /// <summary>The Holder's CPF, if given; shown only masked.</summary>
+    public Cpf? HolderCpf { get; private set; }
+
+    /// <summary>When it was used at the entrance, once it is <see cref="TicketStatus.CheckedIn"/> (Check-in, #34).</summary>
+    public DateTimeOffset? CheckedInAt { get; private set; }
+
     /// <summary>Issues the Ticket of one unit of <paramref name="item"/>, whose QR carries <paramref name="token"/>.</summary>
     public static Ticket Issue(Guid id, Order order, OrderItem item, string token, DateTimeOffset now)
     {
@@ -68,10 +80,7 @@ public sealed class Ticket
             throw new DomainException($"The item is not of Order {order.Code}.");
         }
 
-        if (string.IsNullOrEmpty(token) || token.Length < MinimumTokenLength)
-        {
-            throw new DomainException("A Ticket's token needs at least 128 bits.");
-        }
+        EnsureLongEnough(token);
 
         return new Ticket
         {
@@ -88,5 +97,62 @@ public sealed class Ticket
         };
     }
 
+    /// <summary>
+    /// Says who will use this Ticket (both optional; blank clears them), until <paramref name="event"/>, its Event,
+    /// starts. Only a Valid Ticket gets a Holder.
+    /// </summary>
+    public void SetHolder(string? name, Cpf? cpf, Event @event, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(@event);
+
+        if (@event.Id != EventId)
+        {
+            throw new DomainException("This is not the Ticket's Event.");
+        }
+
+        EnsureValid();
+        if (now >= @event.Schedule.StartsAt)
+        {
+            throw new DomainException("The Event has started: the Holder can no longer change.");
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        if (trimmed is { Length: > MaxHolderNameLength })
+        {
+            throw new DomainException($"A Holder's name has at most {MaxHolderNameLength} characters.");
+        }
+
+        HolderName = trimmed;
+        HolderCpf = cpf;
+    }
+
+    /// <summary>
+    /// Gives a Valid Ticket a new QR, for when the current one may have leaked: it moves to the next
+    /// <see cref="QrVersion"/>, whose token is <paramref name="token"/>, and the previous token stops working at once.
+    /// </summary>
+    public void RegenerateQr(string token)
+    {
+        EnsureValid();
+        EnsureLongEnough(token);
+        QrVersion++;
+        TokenHash = HashToken(token);
+    }
+
     public static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    private static void EnsureLongEnough(string token)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length < MinimumTokenLength)
+        {
+            throw new DomainException("A Ticket's token needs at least 128 bits.");
+        }
+    }
+
+    private void EnsureValid()
+    {
+        if (Status != TicketStatus.Valid)
+        {
+            throw new DomainException($"The Ticket is {Status}; only a Valid Ticket changes its Holder or QR.");
+        }
+    }
 }

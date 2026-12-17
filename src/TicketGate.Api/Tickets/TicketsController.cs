@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TicketGate.Api.Accounts;
+using TicketGate.Api.Http;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Tickets;
 
@@ -12,14 +13,47 @@ namespace TicketGate.Api.Tickets;
 [Authorize(Policy = Policies.Buyer)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
-public sealed class TicketsController(IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>> listMyTickets) : ControllerBase
+public sealed class TicketsController(
+    IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>> listMyTickets,
+    ICommandHandler<SetTicketHolderCommand, Result<TicketView>> setHolder,
+    ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>> regenerateQr) : ControllerBase
 {
     /// <summary>
     /// The signed-in Buyer's Tickets, soonest Event first, one per unit bought. <c>qrCode</c> is what the Ticket's QR
-    /// encodes, only while it is Valid.
+    /// encodes, only while it is Valid; <c>holderCpf</c> is always masked.
     /// </summary>
     [HttpGet(Name = "ListMyTickets")]
     [ProducesResponseType<IReadOnlyList<TicketView>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TicketView>>> List(CancellationToken cancellationToken) =>
         Ok(await listMyTickets.HandleAsync(new ListMyTicketsQuery(), cancellationToken));
+
+    /// <summary>Sets or changes who will use the Ticket (its Holder), until the Event starts.</summary>
+    /// <response code="400">The CPF's check digits are wrong, or the name is too long.</response>
+    /// <response code="404">No Ticket of this Buyer has this id.</response>
+    /// <response code="409">The Event has started (EventStarted), or the Ticket is no longer Valid (TicketNotValid).</response>
+    [HttpPut("{id:guid}/holder", Name = "SetTicketHolder")]
+    [ProducesResponseType<TicketView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<TicketView>> SetHolder(Guid id, SetTicketHolderRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await setHolder.HandleAsync(new SetTicketHolderCommand(id, request.Name, request.Cpf), cancellationToken);
+        return result.IsSuccess ? result.Value : this.ToProblem(result.Failure!);
+    }
+
+    /// <summary>Gives the Ticket a new QR; the previous one stops working at once.</summary>
+    /// <response code="404">No Ticket of this Buyer has this id.</response>
+    /// <response code="409">The Ticket is no longer Valid (TicketNotValid).</response>
+    [HttpPost("{id:guid}/qr", Name = "RegenerateTicketQr")]
+    [ProducesResponseType<TicketView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<TicketView>> RegenerateQr(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await regenerateQr.HandleAsync(new RegenerateTicketQrCommand(id), cancellationToken);
+        return result.IsSuccess ? result.Value : this.ToProblem(result.Failure!);
+    }
 }

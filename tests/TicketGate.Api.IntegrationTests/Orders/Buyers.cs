@@ -30,6 +30,14 @@ internal sealed class BuyerSession(Browser browser, CookieContainer? cookies = n
         return (await response.Content.ReadFromJsonAsync<IReadOnlyList<TicketBody>>(TestContext.Current.CancellationToken))!;
     }
 
+    public Task<HttpResponseMessage> SetHolderAsync(Guid ticketId, string? name, string? cpf) =>
+        browser.PutAsync($"/api/tickets/{ticketId}/holder", new { name, cpf });
+
+    public Task<HttpResponseMessage> RegenerateQrAsync(Guid ticketId) => browser.PostAsync($"/api/tickets/{ticketId}/qr");
+
+    public static async Task<TicketBody> ReadTicketAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<TicketBody>(TestContext.Current.CancellationToken))!;
+
     public Task<HttpResponseMessage> PlaceAsync(Event @event, int quantity, string? idempotencyKey = null) =>
         PlaceAsync(new PlaceOrderBody(@event.Id, [new PlaceOrderItemBody(@event.TicketTypes[0].Id, quantity)]), idempotencyKey);
 

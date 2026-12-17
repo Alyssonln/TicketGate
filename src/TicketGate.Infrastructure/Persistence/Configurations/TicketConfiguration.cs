@@ -17,6 +17,12 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.Property(t => t.TicketTypeName).HasMaxLength(100);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(24);
 
+        builder.Property(t => t.HolderName).HasMaxLength(Ticket.MaxHolderNameLength);
+        builder.Property(t => t.HolderCpf)
+            .HasConversion(cpf => cpf!.Digits, digits => Cpf.FromStored(digits))
+            .HasMaxLength(11)
+            .IsFixedLength();
+
         // A scan looks the Ticket up by its token's hash (Check-in, issue #34).
         builder.Property(t => t.TokenHash).HasMaxLength(32);
         builder.HasIndex(t => t.TokenHash).IsUnique();

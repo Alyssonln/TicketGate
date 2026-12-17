@@ -46,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<ReceivePixWebhookCommand, Result>, ReceivePixWebhookHandler>();
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();
+        services.AddScoped<ICommandHandler<SetTicketHolderCommand, Result<TicketView>>, SetTicketHolderHandler>();
+        services.AddScoped<ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>>, RegenerateTicketQrHandler>();
 
         return services;
     }
