@@ -19,6 +19,7 @@ O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService) e
 
 - **SPA:** endpoint do recurso `web`. O Vite faz proxy de `/api` para a API, então navegador, SPA e API ficam na mesma origem (exigido pela autenticação por cookie, [ADR 0003](docs/adr/0003-cookie-auth-instead-of-jwt.md)). Em produção, a própria API serve o build da SPA.
 - **API:** endpoint do recurso `api`. Documentação interativa (Scalar) em `/docs` e documento OpenAPI em `/openapi/v1.json`.
+- **Administrador de desenvolvimento:** `admin@ticketgate.local`, senha `admin-ticketgate` (parâmetro `admin-password` do AppHost; troque com `dotnet user-secrets set Parameters:admin-password <valor> --project src/TicketGate.AppHost`). Administradores só existem via seed; o cadastro público cria Compradores.
 
 ## Estrutura
 

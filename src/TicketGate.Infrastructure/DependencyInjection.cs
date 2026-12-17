@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using TicketGate.Application.Accounts;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
 using TicketGate.Infrastructure.Catalog;
 using TicketGate.Infrastructure.Health;
+using TicketGate.Infrastructure.Identity;
 using TicketGate.Infrastructure.Persistence;
 
 namespace TicketGate.Infrastructure;
@@ -11,16 +14,46 @@ namespace TicketGate.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers persistence (PostgreSQL via EF Core, with Aspire's retries, health check and telemetry)
-    /// and the adapters behind the Application's ports.
+    /// Registers persistence (PostgreSQL via EF Core, with Aspire's retries, health check and telemetry),
+    /// the account stores, and the adapters behind the Application's ports.
     /// </summary>
     public static IHostApplicationBuilder AddInfrastructure(this IHostApplicationBuilder builder)
     {
         builder.AddNpgsqlDbContext<TicketGateDbContext>(TicketGateDbContext.ConnectionStringName);
 
+        builder.Services
+            .AddIdentityCore<ApplicationUser>(options =>
+            {
+                // Only a length rule (at least 8); no e-mail confirmation (issue #12).
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequiredUniqueChars = 1;
+                options.User.RequireUniqueEmail = true;
+                options.SignIn.RequireConfirmedAccount = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+                options.Lockout.AllowedForNewUsers = true;
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<TicketGateDbContext>();
+
         builder.Services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         builder.Services.AddScoped<IEventRepository, EventRepository>();
 
         return builder;
+    }
+
+    /// <summary>
+    /// Signing in and out with Identity's cookie: only for a web host, which also sets up the cookie
+    /// authentication itself (the migration service has no HTTP context).
+    /// </summary>
+    public static IServiceCollection AddAccountSessions(this IServiceCollection services)
+    {
+        services.AddIdentityCore<ApplicationUser>().AddSignInManager();
+        services.AddScoped<IAccountService, IdentityAccountService>();
+        return services;
     }
 }

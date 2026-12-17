@@ -26,7 +26,10 @@ public sealed class PostgresApi : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _database.StartAsync();
-        _factory = new TicketGateApiFactory(_database.GetConnectionString());
+        // Many tests sign in from the same (unknown) address: the account rate limit is tested on its own.
+        _factory = new TicketGateApiFactory(
+            _database.GetConnectionString(),
+            new Dictionary<string, string?> { ["RateLimiting:Account:PermitLimit"] = "100000" });
 
         await using var scope = Factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TicketGateDbContext>().Database.MigrateAsync();
@@ -65,7 +68,8 @@ public sealed class PostgresApi : IAsyncLifetime
         {
             DbAdapter = DbAdapter.Postgres,
             SchemasToInclude = ["public"],
-            TablesToIgnore = ["__EFMigrationsHistory"],
+            // Roles are reference data inserted by a migration, like the schema itself.
+            TablesToIgnore = ["__EFMigrationsHistory", "AspNetRoles"],
         });
     }
 

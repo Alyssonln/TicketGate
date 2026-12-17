@@ -1,9 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Scalar.AspNetCore;
+using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
 using TicketGate.Application;
+using TicketGate.Application.Abstractions;
 using TicketGate.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,8 +19,44 @@ builder.Services.AddApplication();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 
+// Identity's session cookie (ADR 0003): never readable by JavaScript, only sent to this origin.
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "TicketGate.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.ExpireTimeSpan = TimeSpan.FromDays(14);
+    options.SlidingExpiration = true;
+    // An API answers 401/403; it does not redirect to a login page (the SPA owns that).
+    options.Events.OnRedirectToLogin = context => Reject(context.Response, StatusCodes.Status401Unauthorized);
+    options.Events.OnRedirectToAccessDenied = context => Reject(context.Response, StatusCodes.Status403Forbidden);
+});
+builder.Services.AddAccountSessions();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddAuthorization(Policies.Add);
+
+// The SPA fetches a token from /api/antiforgery/token and sends it in a header on every mutation.
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+    options.Cookie.Name = "TicketGate.Antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
+
+builder.Services.AddRateLimiter(options => RateLimits.Add(options, builder.Configuration));
+
 builder.Services
-    .AddControllers(options => options.Filters.Add(new ProducesJsonAttribute()))
+    .AddControllers(options =>
+    {
+        options.Filters.Add(new ProducesJsonAttribute());
+        // Every POST, PUT, PATCH and DELETE must carry the antiforgery token.
+        options.Filters.Add<ValidateAntiforgeryOnMutations>();
+    })
     .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
 // The OpenAPI generator reads these options (not MVC's) to describe the schemas.
 builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
@@ -27,8 +67,19 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
     return Task.CompletedTask;
 }));
 
+// Behind the hosting ingress (ADR 0004) the client's address arrives in X-Forwarded-For. Only the hop the
+// ingress itself appended is trusted (ForwardLimit = 1), so a client cannot spoof its way past the rate limits.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -39,6 +90,10 @@ app.MapScalarApiReference("/docs");
 // Unknown /api routes stay a ProblemDetails 404; every other unknown route is a client-side route.
 app.UseStaticFiles();
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
 app.MapControllers();
 app.MapDefaultEndpoints();
 
@@ -46,6 +101,13 @@ app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.S
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+// An API answers 401/403 instead of redirecting to a login page.
+static Task Reject(HttpResponse response, int statusCode)
+{
+    response.StatusCode = statusCode;
+    return Task.CompletedTask;
+}
 
 // Enums travel as names; numbers only as JSON numbers (the web default also reads them from strings,
 // which makes the OpenAPI document describe every number as "integer | string").

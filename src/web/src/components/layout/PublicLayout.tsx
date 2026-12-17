@@ -1,6 +1,10 @@
-import { Link, Outlet } from 'react-router';
-import { SystemStatus } from '../../features/health/SystemStatus';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useNavigate } from 'react-router';
+import { useLogout } from '../../api/generated/account/account';
 import { categoryList } from '../../features/catalog/categories';
+import { isAdmin, useSession } from '../../features/account/session';
+import { SystemStatus } from '../../features/health/SystemStatus';
+import { Button } from '../ui/button';
 
 function Logo() {
   return (
@@ -10,7 +14,51 @@ function Logo() {
   );
 }
 
-/** The public (Buyer) area: header with the categories, the page, and the ink footer. */
+/** Sign-in link, or the signed-in account's links and "Sair". */
+function SessionMenu() {
+  const session = useSession();
+  const logout = useLogout();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  if (session.isPending) {
+    return null;
+  }
+
+  if (!session.account) {
+    return (
+      <Button asChild size="sm">
+        <Link to="/entrar">Entrar</Link>
+      </Button>
+    );
+  }
+
+  const signOut = async () => {
+    await logout.mutateAsync();
+    // Nothing cached for the previous user survives.
+    await queryClient.resetQueries();
+    await navigate('/');
+  };
+
+  return (
+    <div className="flex items-center gap-4 text-sm font-semibold">
+      {isAdmin(session.account) && (
+        <Link to="/admin" className="hover:underline">
+          Painel
+        </Link>
+      )}
+      <Link to="/meus-ingressos" className="hidden hover:underline sm:inline">
+        Meus ingressos
+      </Link>
+      <span className="hidden md:inline">Olá, {session.account.name.split(' ')[0]}</span>
+      <Button variant="outline" size="sm" onClick={() => void signOut()}>
+        Sair
+      </Button>
+    </div>
+  );
+}
+
+/** The public (Buyer) area: header with the categories and the session, the page, and the ink footer. */
 export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -19,7 +67,7 @@ export function PublicLayout() {
           <Link to="/" aria-label="TicketGate, página inicial">
             <Logo />
           </Link>
-          <nav aria-label="Categorias" className="hidden gap-5 text-sm font-semibold md:flex">
+          <nav aria-label="Categorias" className="hidden gap-5 text-sm font-semibold lg:flex">
             {categoryList.map(([, info]) => (
               <Link
                 key={info.slug}
@@ -30,6 +78,9 @@ export function PublicLayout() {
               </Link>
             ))}
           </nav>
+          <div className="ml-auto">
+            <SessionMenu />
+          </div>
         </div>
       </header>
 

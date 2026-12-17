@@ -14,6 +14,10 @@ export default defineConfig({
       httpClient: 'fetch',
       mock: true,
       clean: true,
+      override: {
+        // Adds the antiforgery header to mutations and reports expired sessions (src/api/apiFetch.ts).
+        mutator: { path: './src/api/apiFetch.ts', name: 'apiFetch' },
+      },
     },
   },
   apiZod: {

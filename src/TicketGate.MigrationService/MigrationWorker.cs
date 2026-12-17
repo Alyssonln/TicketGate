@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using TicketGate.Infrastructure.Identity;
 using TicketGate.Infrastructure.Persistence;
 using TicketGate.Infrastructure.Persistence.Seed;
 
@@ -37,6 +39,20 @@ internal sealed partial class MigrationWorker(
 
             LogMigrated(logger);
 
+            // The only way an Admin comes to exist.
+            if (configuration["Seed:Admin:Email"] is { Length: > 0 } adminEmail
+                && configuration["Seed:Admin:Password"] is { Length: > 0 } adminPassword)
+            {
+                await AccountSeeder.SeedAdminAsync(
+                    scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+                    clock,
+                    configuration["Seed:Admin:Name"] ?? "Administrador",
+                    adminEmail,
+                    adminPassword,
+                    stoppingToken);
+                LogAdminSeeded(logger, adminEmail);
+            }
+
             if (configuration.GetValue<bool>(SeedDemoKey))
             {
                 await CatalogSeeder.SeedAsync(db, clock, stoppingToken);
@@ -58,6 +74,9 @@ internal sealed partial class MigrationWorker(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database migrations applied")]
     private static partial void LogMigrated(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Admin {Email} seeded (kept if it already existed)")]
+    private static partial void LogAdminSeeded(ILogger logger, string email);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Sample catalog seeded (skipped if Events already existed)")]
     private static partial void LogSeeded(ILogger logger);

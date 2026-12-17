@@ -109,3 +109,27 @@
     repeat-x left bottom / 40px 8px;
   padding-bottom: 10px;
 }
+
+/* The Administrator's area: neutral shadcn/ui values instead of the public identity (issue #19). */
+.admin-theme {
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --accent: #f4f4f5;
+  --accent-soft: #f4f4f5;
+  --accent-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #a1a1aa;
+  --radius: 8px;
+  --radius-btn: 6px;
+}

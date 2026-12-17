@@ -1,18 +1,47 @@
+import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router';
-import { Button } from './components/ui/button';
 import { PublicLayout } from './components/layout/PublicLayout';
+import { Button } from './components/ui/button';
+import { LoginPage } from './features/account/LoginPage';
+import { RegisterPage } from './features/account/RegisterPage';
+import { RequireAuth } from './features/account/RequireAuth';
+import { SessionExpiryWatcher } from './features/account/SessionExpiryWatcher';
 import { EventPage } from './features/catalog/EventPage';
 import { HomePage } from './features/catalog/HomePage';
+import { MyTicketsPage } from './features/tickets/MyTicketsPage';
+
+// The Administrator's area is a separate chunk: Buyers never download it.
+const AdminPage = lazy(() =>
+  import('./features/admin/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="eventos/:id" element={<EventPage />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <>
+      <SessionExpiryWatcher />
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="eventos/:id" element={<EventPage />} />
+          <Route path="entrar" element={<LoginPage />} />
+          <Route path="cadastro" element={<RegisterPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="meus-ingressos" element={<MyTicketsPage />} />
+          </Route>
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        <Route path="admin" element={<RequireAuth role="Admin" />}>
+          <Route
+            index
+            element={
+              <Suspense fallback={<p role="status">Carregando o painel…</p>}>
+                <AdminPage />
+              </Suspense>
+            }
+          />
+        </Route>
+      </Routes>
+    </>
   );
 }
 

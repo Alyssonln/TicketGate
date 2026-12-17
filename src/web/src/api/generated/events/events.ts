@@ -27,7 +27,10 @@ import type {
   ValidationProblemDetails
 } from '../model';
 
+import { apiFetch } from '../../apiFetch';
 
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
@@ -83,23 +86,16 @@ export const getListEventsUrl = (params?: ListEventsParams,) => {
 /**
  * @summary Lists published Events that have not ended, soonest first.
  */
-export const listEvents = async (params?: ListEventsParams, options?: RequestInit): Promise<listEventsResponse> => {
+export const listEvents = async (params?: ListEventsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listEventsResponse> => {
 
-  const res = await fetch(getListEventsUrl(params),
+  return apiFetch<listEventsResponse>(getListEventsUrl(params),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listEventsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listEventsResponse
-}
+);}
 
 
 
@@ -113,16 +109,16 @@ export const getListEventsQueryKey = (params?: ListEventsParams,) => {
     }
 
 
-export const getListEventsQueryOptions = <TData = Awaited<ReturnType<typeof listEvents>>, TError = ValidationProblemDetails>(params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, fetch?: RequestInit}
+export const getListEventsQueryOptions = <TData = Awaited<ReturnType<typeof listEvents>>, TError = ValidationProblemDetails>(params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListEventsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvents>>> = ({ signal }) => listEvents(params, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvents>>> = ({ signal }) => listEvents(params, { signal, ...requestOptions });
 
 
 
@@ -143,7 +139,7 @@ export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TE
           TError,
           Awaited<ReturnType<typeof listEvents>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listEvents>>, TError> }
 /** @summary Lists published Events that have not ended, soonest first. */
@@ -154,17 +150,17 @@ export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TE
           TError,
           Awaited<ReturnType<typeof listEvents>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listEvents>>, TError> }
 /** @summary Lists published Events that have not ended, soonest first. */
 export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ValidationProblemDetails>(
- params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, fetch?: RequestInit}
+ params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listEvents>>, TError> }
 /** @summary Lists published Events that have not ended, soonest first. */
 export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ValidationProblemDetails>(
- params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, fetch?: RequestInit}
+ params?: ListEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listEvents>>, TError> } {
 
@@ -203,23 +199,16 @@ export const getListTrendingEventsUrl = () => {
 /**
  * @summary "Em alta": up to six Events on sale with the largest share of tickets already taken.
  */
-export const listTrendingEvents = async ( options?: RequestInit): Promise<listTrendingEventsResponse> => {
+export const listTrendingEvents = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listTrendingEventsResponse> => {
 
-  const res = await fetch(getListTrendingEventsUrl(),
+  return apiFetch<listTrendingEventsResponse>(getListTrendingEventsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listTrendingEventsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listTrendingEventsResponse
-}
+);}
 
 
 
@@ -233,16 +222,16 @@ export const getListTrendingEventsQueryKey = () => {
     }
 
 
-export const getListTrendingEventsQueryOptions = <TData = Awaited<ReturnType<typeof listTrendingEvents>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, fetch?: RequestInit}
+export const getListTrendingEventsQueryOptions = <TData = Awaited<ReturnType<typeof listTrendingEvents>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListTrendingEventsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTrendingEvents>>> = ({ signal }) => listTrendingEvents({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTrendingEvents>>> = ({ signal }) => listTrendingEvents({ signal, ...requestOptions });
 
 
 
@@ -263,7 +252,7 @@ export function useListTrendingEvents<TData = Awaited<ReturnType<typeof listTren
           TError,
           Awaited<ReturnType<typeof listTrendingEvents>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrendingEvents>>, TError> }
 /** @summary "Em alta": up to six Events on sale with the largest share of tickets already taken. */
@@ -274,17 +263,17 @@ export function useListTrendingEvents<TData = Awaited<ReturnType<typeof listTren
           TError,
           Awaited<ReturnType<typeof listTrendingEvents>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrendingEvents>>, TError> }
 /** @summary "Em alta": up to six Events on sale with the largest share of tickets already taken. */
 export function useListTrendingEvents<TData = Awaited<ReturnType<typeof listTrendingEvents>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrendingEvents>>, TError> }
 /** @summary "Em alta": up to six Events on sale with the largest share of tickets already taken. */
 export function useListTrendingEvents<TData = Awaited<ReturnType<typeof listTrendingEvents>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrendingEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTrendingEvents>>, TError> } {
 
@@ -323,23 +312,16 @@ export const getListCatalogCitiesUrl = () => {
 /**
  * @summary Cities with upcoming published Events, in alphabetical order.
  */
-export const listCatalogCities = async ( options?: RequestInit): Promise<listCatalogCitiesResponse> => {
+export const listCatalogCities = async ( options?: Parameters<typeof apiFetch>[1]): Promise<listCatalogCitiesResponse> => {
 
-  const res = await fetch(getListCatalogCitiesUrl(),
+  return apiFetch<listCatalogCitiesResponse>(getListCatalogCitiesUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listCatalogCitiesResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listCatalogCitiesResponse
-}
+);}
 
 
 
@@ -353,16 +335,16 @@ export const getListCatalogCitiesQueryKey = () => {
     }
 
 
-export const getListCatalogCitiesQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogCities>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, fetch?: RequestInit}
+export const getListCatalogCitiesQueryOptions = <TData = Awaited<ReturnType<typeof listCatalogCities>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getListCatalogCitiesQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogCities>>> = ({ signal }) => listCatalogCities({ signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCatalogCities>>> = ({ signal }) => listCatalogCities({ signal, ...requestOptions });
 
 
 
@@ -383,7 +365,7 @@ export function useListCatalogCities<TData = Awaited<ReturnType<typeof listCatal
           TError,
           Awaited<ReturnType<typeof listCatalogCities>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCatalogCities>>, TError> }
 /** @summary Cities with upcoming published Events, in alphabetical order. */
@@ -394,17 +376,17 @@ export function useListCatalogCities<TData = Awaited<ReturnType<typeof listCatal
           TError,
           Awaited<ReturnType<typeof listCatalogCities>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCatalogCities>>, TError> }
 /** @summary Cities with upcoming published Events, in alphabetical order. */
 export function useListCatalogCities<TData = Awaited<ReturnType<typeof listCatalogCities>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCatalogCities>>, TError> }
 /** @summary Cities with upcoming published Events, in alphabetical order. */
 export function useListCatalogCities<TData = Awaited<ReturnType<typeof listCatalogCities>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, fetch?: RequestInit}
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCatalogCities>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listCatalogCities>>, TError> } {
 
@@ -450,23 +432,16 @@ export const getGetEventUrl = (id: string,) => {
 /**
  * @summary A published Event with its Ticket Types (cheapest first) and how many units of each are left.
  */
-export const getEvent = async (id: string, options?: RequestInit): Promise<getEventResponse> => {
+export const getEvent = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getEventResponse> => {
 
-  const res = await fetch(getGetEventUrl(id),
+  return apiFetch<getEventResponse>(getGetEventUrl(id),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getEventResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getEventResponse
-}
+);}
 
 
 
@@ -480,16 +455,16 @@ export const getGetEventQueryKey = (id: string,) => {
     }
 
 
-export const getGetEventQueryOptions = <TData = Awaited<ReturnType<typeof getEvent>>, TError = ProblemDetails>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, fetch?: RequestInit}
+export const getGetEventQueryOptions = <TData = Awaited<ReturnType<typeof getEvent>>, TError = ProblemDetails>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
-const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+const {query: queryOptions, request: requestOptions} = options ?? {};
 
   const queryKey =  queryOptions?.queryKey ?? getGetEventQueryKey(id);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvent>>> = ({ signal }) => getEvent(id, { signal, ...fetchOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvent>>> = ({ signal }) => getEvent(id, { signal, ...requestOptions });
 
 
 
@@ -510,7 +485,7 @@ export function useGetEvent<TData = Awaited<ReturnType<typeof getEvent>>, TError
           TError,
           Awaited<ReturnType<typeof getEvent>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getEvent>>, TError> }
 /** @summary A published Event with its Ticket Types (cheapest first) and how many units of each are left. */
@@ -521,17 +496,17 @@ export function useGetEvent<TData = Awaited<ReturnType<typeof getEvent>>, TError
           TError,
           Awaited<ReturnType<typeof getEvent>>
         > , 'initialData'
-      >, fetch?: RequestInit}
+      >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getEvent>>, TError> }
 /** @summary A published Event with its Ticket Types (cheapest first) and how many units of each are left. */
 export function useGetEvent<TData = Awaited<ReturnType<typeof getEvent>>, TError = ProblemDetails>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, fetch?: RequestInit}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getEvent>>, TError> }
 /** @summary A published Event with its Ticket Types (cheapest first) and how many units of each are left. */
 export function useGetEvent<TData = Awaited<ReturnType<typeof getEvent>>, TError = ProblemDetails>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, fetch?: RequestInit}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getEvent>>, TError> } {
 

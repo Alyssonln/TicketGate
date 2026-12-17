@@ -67,6 +67,13 @@ internal sealed class EventRepository(TicketGateDbContext db) : IEventRepository
         ];
     }
 
+    public async Task<IReadOnlyList<Event>> ListAllAsync(CancellationToken cancellationToken) =>
+        await db.Events
+            .AsNoTracking()
+            .OrderByDescending(e => e.Schedule.StartsAt)
+            .ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
+
     public Task<Event?> FindPublishedAsync(Guid id, CancellationToken cancellationToken) =>
         db.Events
             .AsNoTracking()

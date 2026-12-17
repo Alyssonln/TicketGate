@@ -6,9 +6,15 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("ticketgate");
 
+// The development Administrator (the only way one exists is this seed). Override the password with
+// `dotnet user-secrets set Parameters:admin-password <value>` in this project.
+var adminPassword = builder.AddParameter("admin-password", "admin-ticketgate", secret: true);
+
 var migrations = builder.AddDotnetProject("migrations", "../TicketGate.MigrationService/TicketGate.MigrationService.csproj")
     .WithReference(database)
     .WithEnvironment("Seed__Demo", "true")
+    .WithEnvironment("Seed__Admin__Email", "admin@ticketgate.local")
+    .WithEnvironment("Seed__Admin__Password", adminPassword)
     .WaitFor(database);
 
 var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.csproj")

@@ -9,6 +9,9 @@ public interface IEventRepository
     Task<IReadOnlyList<Event>> ListUpcomingPublishedAsync(
         CatalogFilter filter, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Every Event, drafts included, latest start first (the Administrator's list).</summary>
+    Task<IReadOnlyList<Event>> ListAllAsync(CancellationToken cancellationToken);
+
     /// <summary>The Event with this id if it is published (ended or not); drafts are never shown to Buyers.</summary>
     Task<Event?> FindPublishedAsync(Guid id, CancellationToken cancellationToken);
 }

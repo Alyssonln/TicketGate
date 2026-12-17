@@ -5,13 +5,19 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './account';
+export * from './adminEventListItem';
+export * from './antiforgeryTokenResponse';
 export * from './componentStatus';
 export * from './eventCategory';
 export * from './eventDetails';
+export * from './eventStatus';
 export * from './eventSummary';
 export * from './healthResponse';
 export * from './listEventsParams';
+export * from './loginRequest';
 export * from './problemDetails';
+export * from './registerRequest';
 export * from './salesStatus';
 export * from './ticketTypeAvailability';
 export * from './validationProblemDetails';
