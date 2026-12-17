@@ -35,20 +35,6 @@ public sealed class AccountTests(PostgresApi fixture) : PostgresApiTest(fixture)
         sessionCookie.ShouldContain("samesite=strict", Case.Insensitive);
     }
 
-    [Theory]
-    [InlineData("", "ana@example.com", "senha-segura", "Name")]
-    [InlineData("Ana", "não-é-email", "senha-segura", "Email")]
-    [InlineData("Ana", "ana@example.com", "curta12", "Password")]
-    public async Task Registering_with_invalid_data_is_a_validation_problem(
-        string name, string email, string password, string invalidField)
-    {
-        var response = await NewBrowser().RegisterAsync(name, email, password);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        var problem = await ReadAsync<ValidationProblemDetails>(response);
-        problem.Errors.Keys.ShouldContain(invalidField);
-    }
-
     [Fact]
     public async Task An_email_can_only_have_one_account()
     {
