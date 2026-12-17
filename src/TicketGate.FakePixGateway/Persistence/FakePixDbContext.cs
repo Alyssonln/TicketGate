@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using TicketGate.FakePixGateway.Charges;
+
+namespace TicketGate.FakePixGateway.Persistence;
+
+/// <summary>The gateway's own database: nothing in it is shared with the platform.</summary>
+internal sealed class FakePixDbContext(DbContextOptions<FakePixDbContext> options) : DbContext(options)
+{
+    /// <summary>Name of the connection string (and of the Aspire database resource).</summary>
+    public const string ConnectionStringName = "fakepix";
+
+    public DbSet<Charge> Charges => Set<Charge>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var charge = modelBuilder.Entity<Charge>();
+        charge.ToTable("Charges");
+        charge.HasKey(c => c.Id);
+        charge.Property(c => c.Id).UseIdentityAlwaysColumn();
+        charge.Property(c => c.Txid).HasMaxLength(35);
+        charge.HasIndex(c => c.Txid).IsUnique();
+        charge.Property(c => c.Amount).HasPrecision(12, 2);
+        charge.Property(c => c.PayerRequest).HasMaxLength(140);
+        charge.Property(c => c.Location).HasMaxLength(77);
+        charge.Property(c => c.PixKey).HasMaxLength(77);
+        charge.Property(c => c.BrCode).HasMaxLength(512);
+        charge.Property(c => c.Status).HasConversion<string>().HasMaxLength(32);
+        charge.Property(c => c.EndToEndId).HasMaxLength(32);
+        charge.HasIndex(c => c.EndToEndId).IsUnique();
+    }
+}
+
+/// <summary>Lets <c>dotnet ef migrations add</c> build the model without a host or a database.</summary>
+internal sealed class DesignTimeFakePixDbContextFactory : IDesignTimeDbContextFactory<FakePixDbContext>
+{
+    public FakePixDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<FakePixDbContext>().UseNpgsql("Host=localhost;Database=fakepix").Options);
+}

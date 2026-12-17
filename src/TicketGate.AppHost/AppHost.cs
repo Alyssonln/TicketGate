@@ -6,6 +6,19 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("ticketgate");
 
+// The Fake Pix Gateway is another app with its own database; the platform will reach it only over HTTP,
+// with this API key. Override it with `dotnet user-secrets set Parameters:fakepix-api-key <value>`.
+var fakePixDatabase = postgres.AddDatabase("fakepix");
+var fakePixApiKey = builder.AddParameter("fakepix-api-key", "dev-fakepix-key", secret: true);
+
+builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
+    .WithReference(fakePixDatabase)
+    .WithEnvironment("FakePix__ApiKey", fakePixApiKey)
+    .WaitFor(fakePixDatabase)
+    .WithHttpHealthCheck("/health")
+    // The Fake Bank page opens in the Buyer's browser.
+    .WithExternalHttpEndpoints();
+
 // The development Administrator (the only way one exists is this seed). Override the password with
 // `dotnet user-secrets set Parameters:admin-password <value>` in this project.
 var adminPassword = builder.AddParameter("admin-password", "admin-ticketgate", secret: true);

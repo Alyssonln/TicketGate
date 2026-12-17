@@ -15,11 +15,12 @@ Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download) (ou mais n
 dotnet run --project src/TicketGate.AppHost
 ```
 
-O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService) e o seed de desenvolvimento (Eventos de exemplo com datas relativas a hoje, ligado por `Seed:Demo=true`), sobe a API e a SPA (Vite) e abre o dashboard do Aspire, onde aparecem os endereços de cada recurso. Com a [Aspire CLI](https://aspire.dev) instalada, `aspire run` na raiz faz o mesmo.
+O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService) e o seed de desenvolvimento (Eventos de exemplo com datas relativas a hoje, ligado por `Seed:Demo=true`), sobe a API, a SPA (Vite) e o Gateway Pix Simulado (com banco próprio, `fakepix`) e abre o dashboard do Aspire, onde aparecem os endereços de cada recurso. Com a [Aspire CLI](https://aspire.dev) instalada, `aspire run` na raiz faz o mesmo.
 
 - **SPA:** endpoint do recurso `web`. O Vite faz proxy de `/api` para a API, então navegador, SPA e API ficam na mesma origem (exigido pela autenticação por cookie, [ADR 0003](docs/adr/0003-cookie-auth-instead-of-jwt.md)). Em produção, a própria API serve o build da SPA.
 - **API:** endpoint do recurso `api`. Documentação interativa (Scalar) em `/docs` e documento OpenAPI em `/openapi/v1.json`.
 - **Administrador de desenvolvimento:** `admin@ticketgate.local`, senha `admin-ticketgate` (parâmetro `admin-password` do AppHost; troque com `dotnet user-secrets set Parameters:admin-password <valor> --project src/TicketGate.AppHost`). Administradores só existem via seed; o cadastro público cria Compradores.
+- **Gateway Pix Simulado:** recurso `fakepix-gateway`. Imita um provedor Pix (subconjunto da API Pix do BACEN: `PUT`/`GET`/`PATCH /cob/{txid}`, com a chave do parâmetro `fakepix-api-key` no cabeçalho `X-Api-Key`) e gera BR Codes reais com recebedor fictício ("TICKETGATE DEMO"). O **Banco Simulado** fica em `/simulador/{txid}`: mostra a Cobrança e tem o botão Pagar; `POST /simulador/cob/{txid}/pagar` faz o mesmo para testes.
 
 ## Estrutura
 
@@ -30,6 +31,7 @@ src/
   TicketGate.Infrastructure    EF Core/PostgreSQL e adaptadores das portas
   TicketGate.Api               controllers, OpenAPI, ProblemDetails; serve a SPA
   TicketGate.MigrationService  aplica as migrations do EF Core e termina
+  TicketGate.FakePixGateway    Gateway Pix Simulado: Cobranças (API Pix do BACEN) e Banco Simulado; Minimal API
   TicketGate.AppHost           orquestração Aspire (dev)
   TicketGate.ServiceDefaults   telemetria, health checks e resiliência compartilhados
   web/                         SPA React
@@ -37,6 +39,7 @@ tests/
   TicketGate.Domain.UnitTests      invariantes do domínio (xUnit + Shouldly)
   TicketGate.Api.IntegrationTests  API real + PostgreSQL (Testcontainers) + Respawn
   TicketGate.ArchitectureTests     regras da Clean Architecture (NetArchTest)
+  TicketGate.FakePixGateway.Tests  contrato da API do gateway + BR Code (PostgreSQL via Testcontainers)
 ```
 
 ## Desenvolvimento
@@ -56,3 +59,4 @@ pnpm lint && pnpm typecheck && pnpm test
 Depois de mudar um contrato da API: `dotnet build` e `pnpm generate:api`, e faça commit dos dois resultados. O CI falha se algum deles estiver desatualizado.
 
 Migrations: `dotnet ef migrations add <Nome> --project src/TicketGate.Infrastructure --output-dir Persistence/Migrations` (a ferramenta está no manifesto: `dotnet tool restore`).
+O gateway tem as suas, aplicadas por ele mesmo ao subir: `dotnet ef migrations add <Nome> --project src/TicketGate.FakePixGateway --output-dir Persistence/Migrations`.

@@ -4,6 +4,7 @@
     <Project Path="src/TicketGate.AppHost/TicketGate.AppHost.csproj" />
     <Project Path="src/TicketGate.Application/TicketGate.Application.csproj" />
     <Project Path="src/TicketGate.Domain/TicketGate.Domain.csproj" />
+    <Project Path="src/TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj" />
     <Project Path="src/TicketGate.Infrastructure/TicketGate.Infrastructure.csproj" />
     <Project Path="src/TicketGate.MigrationService/TicketGate.MigrationService.csproj" />
     <Project Path="src/TicketGate.ServiceDefaults/TicketGate.ServiceDefaults.csproj" />
@@ -12,5 +13,6 @@
     <Project Path="tests/TicketGate.Api.IntegrationTests/TicketGate.Api.IntegrationTests.csproj" />
     <Project Path="tests/TicketGate.ArchitectureTests/TicketGate.ArchitectureTests.csproj" />
     <Project Path="tests/TicketGate.Domain.UnitTests/TicketGate.Domain.UnitTests.csproj" />
+    <Project Path="tests/TicketGate.FakePixGateway.Tests/TicketGate.FakePixGateway.Tests.csproj" />
   </Folder>
 </Solution>
