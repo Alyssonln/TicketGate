@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using TicketGate.Api.IntegrationTests.Accounts;
 using TicketGate.Api.IntegrationTests.Infrastructure;
 using TicketGate.Domain.Events;
@@ -7,15 +8,26 @@ using TicketGate.Domain.Events;
 namespace TicketGate.Api.IntegrationTests.Orders;
 
 /// <summary>A signed-in Buyer placing, reading and cancelling Orders the way the SPA does.</summary>
-internal sealed class BuyerSession(Browser browser)
+internal sealed class BuyerSession(Browser browser, CookieContainer? cookies = null)
 {
     public Browser Browser => browser;
 
+    /// <summary>The session's cookies, for clients other than <see cref="Browser"/> (the real-time hub).</summary>
+    public CookieContainer Cookies => cookies ?? throw new InvalidOperationException("This session keeps no cookies.");
+
     public static async Task<BuyerSession> SignUpAsync(TicketGateApiFactory api, string email = "ana@example.com")
     {
-        var browser = new Browser(api.CreateClient());
+        var cookies = new CookieContainer();
+        var browser = new Browser(api.CreateDefaultClient(new Uri("https://localhost"), new CookieContainerHandler(cookies)));
         (await browser.RegisterAsync("Ana Souza", email, "senha-segura")).StatusCode.ShouldBe(HttpStatusCode.Created);
-        return new BuyerSession(browser);
+        return new BuyerSession(browser, cookies);
+    }
+
+    public async Task<IReadOnlyList<TicketBody>> TicketsAsync()
+    {
+        var response = await browser.GetAsync("/api/tickets");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<IReadOnlyList<TicketBody>>(TestContext.Current.CancellationToken))!;
     }
 
     public Task<HttpResponseMessage> PlaceAsync(Event @event, int quantity, string? idempotencyKey = null) =>

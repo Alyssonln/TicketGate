@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Scalar.AspNetCore;
 using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
+using TicketGate.Api.Orders;
 using TicketGate.Application;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Orders;
@@ -49,6 +50,10 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
+
+// Real-time news of a Buyer's Orders (the checkout turns to "Pagamento confirmado" on its own).
+builder.Services.AddSignalR().AddJsonProtocol(options => ConfigureJson(options.PayloadSerializerOptions));
+builder.Services.AddSingleton<IOrderNotifier, SignalROrderNotifier>();
 
 builder.Services.AddRateLimiter(options => RateLimits.Add(options, builder.Configuration));
 
@@ -113,6 +118,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<OrderHub>(OrderHub.Path);
 app.MapDefaultEndpoints();
 
 app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));

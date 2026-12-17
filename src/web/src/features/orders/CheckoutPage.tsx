@@ -7,6 +7,8 @@ import type { OrderDetails } from '../../api/generated/model';
 import { Button } from '../../components/ui/button';
 import { formatBrl, formatEventDate, formatEventTime } from '../catalog/format';
 import { okBody } from '../catalog/responses';
+import { subscribeToOrderChanges } from './orderChanges';
+import { orderPollInterval } from './polling';
 
 /** The time now, ticking every second. */
 function useNow(): number {
@@ -32,9 +34,30 @@ const mmss = (seconds: number) =>
 /** The checkout of an Order: the Pix to pay (QR and copia e cola), the countdown of the Reservation, the summary. */
 export function CheckoutPage() {
   const { id = '' } = useParams();
+  const queryClient = useQueryClient();
   const order = useGetOrder(id, {
-    query: { select: (response) => (response.status === 404 ? null : okBody(response)) },
+    query: {
+      select: (response) => (response.status === 404 ? null : okBody(response)),
+      // While it awaits payment, read it again now and then: the real-time news may never arrive.
+      refetchInterval: (query) => {
+        const response = query.state.data;
+        return response?.status === 200 && response.data.status === 'AwaitingPayment'
+          ? orderPollInterval
+          : false;
+      },
+    },
   });
+
+  // The platform says this Order changed (e.g. paid): read it again at once.
+  useEffect(
+    () =>
+      subscribeToOrderChanges((changedId) => {
+        if (changedId === id) {
+          void queryClient.invalidateQueries({ queryKey: getGetOrderQueryKey(id) });
+        }
+      }),
+    [id, queryClient],
+  );
 
   if (order.isPending) {
     return (
@@ -101,7 +124,17 @@ function Checkout({ order }: { order: OrderDetails }) {
               linkText="Voltar ao evento"
             />
           ) : order.status === 'Paid' ? (
-            <h1 className="font-display-caps text-4xl">Pagamento confirmado</h1>
+            <>
+              <h1 className="font-display-caps text-4xl">
+                Pagamento <span className="highlight">confirmado</span>
+              </h1>
+              <p className="mt-3 text-muted-foreground">
+                Seus ingressos já estão em “Meus ingressos”, cada um com seu QR code.
+              </p>
+              <Button asChild className="mt-6">
+                <Link to="/meus-ingressos">Ver meus ingressos</Link>
+              </Button>
+            </>
           ) : (
             <ChargePanel
               order={order}

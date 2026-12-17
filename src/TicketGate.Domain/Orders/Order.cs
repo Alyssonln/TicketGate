@@ -24,6 +24,7 @@ public sealed record OrderItemRequest(TicketType TicketType, int Quantity);
 public sealed class Order
 {
     private readonly List<OrderItem> _items = [];
+    private readonly List<IDomainEvent> _domainEvents = [];
 
     private Order()
     {
@@ -51,12 +52,22 @@ public sealed class Order
 
     public DateTimeOffset? ChargeExpiresAt { get; private set; }
 
+    /// <summary>When its Pix was paid, once it is <see cref="OrderStatus.Paid"/>.</summary>
+    public DateTimeOffset? PaidAt { get; private set; }
+
     public IReadOnlyList<OrderItem> Items => _items;
+
+    /// <summary>What happened to it since it was loaded, for the dispatcher to hand on.</summary>
+    public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
 
     public Money Total => Money.Brl(_items.Sum(i => i.UnitPrice.Amount * i.Quantity));
 
     /// <summary>The Charge's id at the Gateway: this Order's id in hex (32 characters, as BACEN's txid allows).</summary>
     public string ChargeTxid => Id.ToString("N");
+
+    /// <summary>The id of the Order whose Charge has this txid (<see cref="ChargeTxid"/> read back); null if none could.</summary>
+    public static Guid? IdFromChargeTxid(string txid) =>
+        Guid.TryParseExact(txid, "N", out var id) ? id : null;
 
     public static Order Place(
         Guid buyerId,
@@ -108,6 +119,28 @@ public sealed class Order
         }
 
         return order;
+    }
+
+    /// <summary>
+    /// Its Pix arrived, paid at <paramref name="paidAt"/>: the Order is paid and <see cref="OrderPaid"/> is raised, so
+    /// its Tickets are issued. Only an Order awaiting payment whose Reservation had not ended can be paid; a later Pix
+    /// is refunded instead. The database applies the same rule as a conditional UPDATE, which is what settles a race.
+    /// </summary>
+    public void MarkPaid(DateTimeOffset paidAt)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            throw new DomainException($"Order {Code} is {Status}; only an Order awaiting payment can be paid.");
+        }
+
+        if (IsExpiredAt(paidAt))
+        {
+            throw new DomainException($"The Reservation of Order {Code} had ended when its Pix was paid.");
+        }
+
+        Status = OrderStatus.Paid;
+        PaidAt = paidAt;
+        _domainEvents.Add(new OrderPaid(this));
     }
 
     /// <summary>Awaiting payment past its expiry, the Order is expired even before anything records it.</summary>

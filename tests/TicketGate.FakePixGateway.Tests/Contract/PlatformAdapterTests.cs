@@ -73,6 +73,49 @@ public sealed class PlatformAdapterTests(GatewayFixture fixture) : GatewayTest(f
             new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task The_platform_reads_the_pix_from_the_gateways_signed_webhook()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+        var paid = await Gateway.CreateClient().PostAsync(
+            new Uri($"/simulador/cob/{Txid}/pagar", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        var pix = (await paid.Content.ReadFromJsonAsync<PixBody>(TestContext.Current.CancellationToken))!;
+        await Gateway.DeliverWebhooksAsync();
+        var delivery = Gateway.Platform.Received.Single();
+
+        var reading = WebhookReader().Read(delivery.Body, delivery.Timestamp, delivery.Signature);
+
+        reading.ShouldBe(new PixWebhookReading.Payments([new PixPayment(pix.EndToEndId, Txid, 37m, pix.Horario)]), new PaymentsComparer());
+    }
+
+    [Fact]
+    public async Task The_platform_refuses_a_webhook_signed_with_another_secret()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+        await Gateway.CreateClient().PostAsync(
+            new Uri($"/simulador/cob/{Txid}/pagar", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        await Gateway.DeliverWebhooksAsync();
+        var delivery = Gateway.Platform.Received.Single();
+
+        var reading = WebhookReader("outro-segredo").Read(delivery.Body, delivery.Timestamp, delivery.Signature);
+
+        reading.ShouldBeOfType<PixWebhookReading.Rejected>();
+    }
+
+    private HmacPixWebhookReader WebhookReader(string secret = GatewayFactory.WebhookSecret) =>
+        new(Options.Create(new PixGatewayOptions { WebhookSecret = secret }), Gateway.Clock);
+
+    /// <summary>Records compare their lists by reference; this compares the Pix in them.</summary>
+    private sealed class PaymentsComparer : IEqualityComparer<PixWebhookReading>
+    {
+        public bool Equals(PixWebhookReading? x, PixWebhookReading? y) =>
+            x is PixWebhookReading.Payments a && y is PixWebhookReading.Payments b && a.Pix.SequenceEqual(b.Pix);
+
+        public int GetHashCode(PixWebhookReading obj) => 0;
+    }
+
     private HttpPixGateway Adapter(string apiKey = GatewayFactory.ApiKey) =>
         new(Gateway.CreateClient(), Options.Create(new PixGatewayOptions { ApiKey = apiKey }));
 

@@ -18,6 +18,8 @@ using TicketGate.Infrastructure.Images;
 using TicketGate.Infrastructure.Orders;
 using TicketGate.Infrastructure.Payments;
 using TicketGate.Infrastructure.Persistence;
+using TicketGate.Infrastructure.Tickets;
+using TicketGate.Application.Tickets;
 
 namespace TicketGate.Infrastructure;
 
@@ -56,6 +58,11 @@ public static class DependencyInjection
         builder.Services.AddScoped<IAuditLog, AuditLog>();
         builder.Services.AddScoped<IImageStorage, PostgresImageStorage>();
         builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+        builder.Services.AddScoped<ITicketRepository, TicketRepository>();
+        builder.Services.AddScoped<IPixNotificationLog, PixNotificationLog>();
+        builder.Services.AddScoped<IPixWebhookReader, HmacPixWebhookReader>();
+        builder.Services.AddOptions<TicketOptions>().BindConfiguration(TicketOptions.Section);
+        builder.Services.AddSingleton<ITicketTokens, HmacTicketTokens>();
 
         // The Pix provider over HTTP. With Aspire, BaseUrl is the service name and service discovery resolves it.
         builder.Services.AddOptions<PixGatewayOptions>().BindConfiguration(PixGatewayOptions.Section);

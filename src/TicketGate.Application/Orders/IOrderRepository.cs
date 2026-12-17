@@ -42,6 +42,14 @@ public interface IOrderRepository
     /// <summary>Keeps the Charge attached to the Order, with the Reservation's end that follows from it.</summary>
     Task SaveChargeAsync(Order order, CancellationToken cancellationToken);
 
+    Task<Order?> FindAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Awaiting payment → Paid, if it is still awaiting payment and its Reservation had not ended at
+    /// <paramref name="paidAt"/>. False when it had (expired, given up): another transition got there first.
+    /// </summary>
+    Task<bool> MarkPaidAsync(Guid orderId, DateTimeOffset paidAt, CancellationToken cancellationToken);
+
     /// <summary>The Order if it is this Buyer's; another Buyer's is as good as missing.</summary>
     Task<Order?> FindForBuyerAsync(Guid orderId, Guid buyerId, CancellationToken cancellationToken);
 
@@ -51,8 +59,7 @@ public interface IOrderRepository
     Task<Order?> FindAwaitingPaymentAsync(Guid buyerId, Guid eventId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tickets the Buyer owns for this Event, for the purchase limit. Until Tickets exist (issued on payment),
-    /// these are the units of the Buyer's paid Orders.
+    /// Tickets the Buyer holds for this Event, for the purchase limit: Valid, CheckedIn or CancellationRequested.
     /// </summary>
     Task<int> CountTicketsOwnedAsync(Guid buyerId, Guid eventId, CancellationToken cancellationToken);
 

@@ -17,6 +17,9 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
 {
     public static readonly DateTimeOffset InitialTime = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
+    /// <summary>The key the Pix provider signs its webhooks with.</summary>
+    public const string PixWebhookSecret = "segredo-do-webhook-de-teste";
+
     private readonly string _connectionString;
     private readonly IReadOnlyDictionary<string, string?> _settings;
 
@@ -45,6 +48,8 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:ticketgate", _connectionString);
+        builder.UseSetting("PixGateway:WebhookSecret", PixWebhookSecret);
+        builder.UseSetting("Tickets:TokenKey", "chave-dos-tokens-de-ingresso-de-teste");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

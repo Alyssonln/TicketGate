@@ -15,6 +15,12 @@ internal sealed class ValidateAntiforgeryOnMutations(IAntiforgery antiforgery) :
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        // Endpoints called by other servers (the Pix provider's webhook) prove themselves another way.
+        if (context.ActionDescriptor.EndpointMetadata.OfType<IgnoreAntiforgeryTokenAttribute>().Any())
+        {
+            return;
+        }
+
         var method = context.HttpContext.Request.Method;
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method) || HttpMethods.IsTrace(method))
         {

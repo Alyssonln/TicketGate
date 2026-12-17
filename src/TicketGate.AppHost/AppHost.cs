@@ -10,10 +10,15 @@ var database = postgres.AddDatabase("ticketgate");
 // with this API key. Override it with `dotnet user-secrets set Parameters:fakepix-api-key <value>`.
 var fakePixDatabase = postgres.AddDatabase("fakepix");
 var fakePixApiKey = builder.AddParameter("fakepix-api-key", "dev-fakepix-key", secret: true);
+// Signs the gateway's webhooks to the platform (HMAC-SHA256); both sides hold it.
+var pixWebhookSecret = builder.AddParameter("pix-webhook-secret", "dev-pix-webhook-secret", secret: true);
+// The Tickets' QR tokens are derived from it; the database keeps only their hashes. Never change it once in use.
+var ticketTokenKey = builder.AddParameter("ticket-token-key", "dev-ticket-token-key", secret: true);
 
 var fakePixGateway = builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
     .WithReference(fakePixDatabase)
     .WithEnvironment("FakePix__ApiKey", fakePixApiKey)
+    .WithEnvironment("FakePix__Webhook__Secret", pixWebhookSecret)
     .WaitFor(fakePixDatabase)
     .WithHttpHealthCheck("/health")
     // The Fake Bank page opens in the Buyer's browser.
@@ -36,9 +41,15 @@ var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.cspr
     .WithReference(fakePixGateway)
     .WithEnvironment("PixGateway__BaseUrl", "https+http://fakepix-gateway")
     .WithEnvironment("PixGateway__ApiKey", fakePixApiKey)
+    .WithEnvironment("PixGateway__WebhookSecret", pixWebhookSecret)
+    .WithEnvironment("Tickets__TokenKey", ticketTokenKey)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
+
+// The gateway calls the platform back: its webhook lands on the API's /api/webhooks/pix.
+fakePixGateway.WithEnvironment(
+    "FakePix__Webhook__Url", ReferenceExpression.Create($"{api.GetEndpoint("http")}/api/webhooks/pix"));
 
 // In dev the Vite server proxies /api to the API, so the browser sees one origin (ADR 0003).
 var web = builder.AddViteApp("web", "../web")

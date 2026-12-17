@@ -174,7 +174,7 @@ public sealed partial class PlaceOrderTests(PostgresApi fixture) : PostgresApiTe
     {
         var @event = await Catalog.AddEventAsync(purchaseLimit: 6, ticketTypes: [("Pista", 180m, 100)]);
         var buyer = await BuyerSession.SignUpAsync(Api);
-        await MarkPaidAsync((await buyer.PlacedAsync(@event, 4)).Id);
+        await new Payments.PixWebhooks(Api).PayAsync(await buyer.PlacedAsync(@event, 4));
 
         var tooMany = await buyer.PlaceAsync(@event, 3);
         var enough = await buyer.PlaceAsync(@event, 2);
@@ -292,16 +292,6 @@ public sealed partial class PlaceOrderTests(PostgresApi fixture) : PostgresApiTe
         await db.Set<TicketType>()
             .Where(t => t.Id == ticketType.Id)
             .ExecuteUpdateAsync(update => update.SetProperty(t => t.Price, Money.Brl(price)), TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>Stands in for the payment confirmation, which arrives with the webhook.</summary>
-    private async Task MarkPaidAsync(Guid orderId)
-    {
-        await using var scope = Api.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TicketGateDbContext>();
-        await db.Set<Order>()
-            .Where(o => o.Id == orderId)
-            .ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, OrderStatus.Paid), TestContext.Current.CancellationToken);
     }
 
     [GeneratedRegex("^TG-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$")]

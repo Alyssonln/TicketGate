@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Respawn;
@@ -46,6 +48,7 @@ public sealed class GatewayFixture : IAsyncLifetime
         await connection.OpenAsync();
         await _respawner!.ResetAsync(connection);
         Factory.ResetClock();
+        Factory.Platform.Reset();
     }
 
     public async ValueTask DisposeAsync()
@@ -65,10 +68,27 @@ public sealed class GatewayFactory(string connectionString) : WebApplicationFact
     public const string ApiKey = "chave-de-teste-do-gateway";
     public static readonly DateTimeOffset InitialTime = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
+    public const string WebhookSecret = "segredo-do-webhook-de-teste";
+    public static readonly Uri WebhookUrl = new("https://plataforma.test/api/webhooks/pix");
+
     public FakeTimeProvider Clock { get; private set; } = new(InitialTime);
+
+    /// <summary>Where the gateway's webhooks land.</summary>
+    public PlatformWebhookEndpoint Platform { get; } = new();
 
     /// <summary>A FakeTimeProvider never goes back in time, so each test gets a new one.</summary>
     public void ResetClock() => Clock = new FakeTimeProvider(InitialTime);
+
+    /// <summary>
+    /// Delivers the webhooks due now, as the background worker does every second (it does not run in the tests,
+    /// which move the clock themselves).
+    /// </summary>
+    public async Task DeliverWebhooksAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<Webhooks.WebhookDispatcher>()
+            .DeliverDueAsync(TestContext.Current.CancellationToken);
+    }
 
     /// <summary>A client of the platform: it sends the API key.</summary>
     public HttpClient CreatePlatformClient()
@@ -82,7 +102,14 @@ public sealed class GatewayFactory(string connectionString) : WebApplicationFact
     {
         builder.UseSetting("ConnectionStrings:fakepix", connectionString);
         builder.UseSetting("FakePix:ApiKey", ApiKey);
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new CurrentClock(this)));
+        builder.UseSetting("FakePix:Webhook:Url", WebhookUrl.AbsoluteUri);
+        builder.UseSetting("FakePix:Webhook:Secret", WebhookSecret);
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(new CurrentClock(this));
+            services.AddHttpClient(Webhooks.WebhookDispatcher.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Platform);
+            services.RemoveAll<IHostedService>();
+        });
     }
 
     /// <summary>The gateway's TimeProvider: whatever <see cref="Clock"/> is now.</summary>

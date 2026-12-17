@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
+import { pushOrderChanged } from '../../test/orderChanges';
+import { orderPollInterval } from './polling';
 import { anOrder, anOrderId, aPixCopiaECola, serveOrders } from '../../test/orderFixtures';
 import { renderWithProviders } from '../../test/render';
 import { aBuyer, serveSession } from '../../test/sessionFixtures';
@@ -74,6 +76,42 @@ describe('the checkout', () => {
       `/eventos/${anOrder().eventId}`,
     );
     expect(screen.queryByRole('img', { name: 'QR code do Pix' })).not.toBeInTheDocument();
+  });
+
+  it('turns to "Pagamento confirmado" as soon as the platform says the order was paid', async () => {
+    serveSession(aBuyer());
+    const orders = serveOrders(anOrder());
+    openCheckout();
+    await screen.findByRole('img', { name: 'QR code do Pix' });
+
+    orders.order = anOrder({ status: 'Paid' });
+    act(() => {
+      pushOrderChanged(anOrderId);
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Pagamento confirmado' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver meus ingressos' })).toHaveAttribute(
+      'href',
+      '/meus-ingressos',
+    );
+    expect(screen.queryByRole('status', { name: 'Reserva' })).not.toBeInTheDocument();
+  });
+
+  it('still finds out the order was paid when the real-time connection is down', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serveSession(aBuyer());
+      const orders = serveOrders(anOrder());
+      openCheckout();
+      await screen.findByRole('img', { name: 'QR code do Pix' });
+
+      orders.order = anOrder({ status: 'Paid' });
+      await act(() => vi.advanceTimersByTimeAsync(orderPollInterval));
+
+      expect(await screen.findByRole('heading', { name: 'Pagamento confirmado' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is not found for an order that is not the buyer’s', async () => {

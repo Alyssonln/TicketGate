@@ -42,6 +42,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Ignore(o => o.Total);
         builder.Ignore(o => o.ChargeTxid);
+        builder.Ignore(o => o.DomainEvents);
 
         builder.HasMany(o => o.Items).WithOne().HasForeignKey("OrderId").IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(o => o.Items).UsePropertyAccessMode(PropertyAccessMode.Field);

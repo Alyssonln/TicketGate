@@ -3,6 +3,7 @@ using Npgsql;
 using TicketGate.Application.Orders;
 using TicketGate.Domain.Events;
 using TicketGate.Domain.Orders;
+using TicketGate.Domain.Tickets;
 using TicketGate.Infrastructure.Persistence;
 using TicketGate.Infrastructure.Persistence.Configurations;
 
@@ -75,6 +76,16 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
                 cancellationToken);
     }
 
+    public Task<Order?> FindAsync(Guid orderId, CancellationToken cancellationToken) =>
+        Orders().SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+
+    public async Task<bool> MarkPaidAsync(Guid orderId, DateTimeOffset paidAt, CancellationToken cancellationToken) =>
+        await db.Orders
+            .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment && o.ExpiresAt > paidAt)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(o => o.Status, OrderStatus.Paid).SetProperty(o => o.PaidAt, paidAt),
+                cancellationToken) == 1;
+
     public Task<Order?> FindForBuyerAsync(Guid orderId, Guid buyerId, CancellationToken cancellationToken) =>
         Orders().SingleOrDefaultAsync(o => o.Id == orderId && o.BuyerId == buyerId, cancellationToken);
 
@@ -87,10 +98,11 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
             cancellationToken);
 
     public async Task<int> CountTicketsOwnedAsync(Guid buyerId, Guid eventId, CancellationToken cancellationToken) =>
-        await db.Orders
-            .Where(o => o.BuyerId == buyerId && o.EventId == eventId && o.Status == OrderStatus.Paid)
-            .SelectMany(o => o.Items)
-            .SumAsync(i => i.Quantity, cancellationToken);
+        await db.Tickets.CountAsync(
+            t => t.BuyerId == buyerId && t.EventId == eventId
+                && (t.Status == TicketStatus.Valid || t.Status == TicketStatus.CheckedIn
+                    || t.Status == TicketStatus.CancellationRequested),
+            cancellationToken);
 
     public Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken) =>
         EndAsync(orderId, OrderStatus.Cancelled, o => o.ExpiresAt > now, cancellationToken);

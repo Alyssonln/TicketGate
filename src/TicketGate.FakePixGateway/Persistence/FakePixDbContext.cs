@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using TicketGate.FakePixGateway.Charges;
+using TicketGate.FakePixGateway.Webhooks;
 
 namespace TicketGate.FakePixGateway.Persistence;
 
@@ -11,6 +12,8 @@ internal sealed class FakePixDbContext(DbContextOptions<FakePixDbContext> option
     public const string ConnectionStringName = "fakepix";
 
     public DbSet<Charge> Charges => Set<Charge>();
+
+    public DbSet<OutgoingWebhook> Webhooks => Set<OutgoingWebhook>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +31,13 @@ internal sealed class FakePixDbContext(DbContextOptions<FakePixDbContext> option
         charge.Property(c => c.Status).HasConversion<string>().HasMaxLength(32);
         charge.Property(c => c.EndToEndId).HasMaxLength(32);
         charge.HasIndex(c => c.EndToEndId).IsUnique();
+
+        var webhook = modelBuilder.Entity<OutgoingWebhook>();
+        webhook.ToTable("OutgoingWebhooks");
+        webhook.HasKey(w => w.Id);
+        webhook.Property(w => w.Id).UseIdentityAlwaysColumn();
+        // The deliveries still pending, in the order they were queued.
+        webhook.HasIndex(w => w.NextAttemptAt).HasFilter("\"DeliveredAt\" IS NULL AND \"GaveUpAt\" IS NULL");
     }
 }
 

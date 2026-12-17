@@ -34,4 +34,19 @@ public sealed record OrderProblemBody(
     IReadOnlyList<RemainingStockBody>? Remaining,
     int? CanStillBuy);
 
+/// <summary>The JSON contract of a Ticket in "Meus ingressos"; <see cref="QrCode"/> only while it is Valid.</summary>
+public sealed record TicketBody(
+    Guid Id,
+    string OrderCode,
+    Guid EventId,
+    string EventName,
+    string Venue,
+    string City,
+    string State,
+    string TimeZone,
+    DateTimeOffset EventStartsAt,
+    string TicketTypeName,
+    string Status,
+    string? QrCode);
+
 public sealed record RemainingStockBody(Guid TicketTypeId, string Name, int Available);

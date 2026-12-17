@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TicketGate.FakePixGateway.Charges;
 using TicketGate.FakePixGateway.Persistence;
+using TicketGate.FakePixGateway.Webhooks;
 
 namespace TicketGate.FakePixGateway.FakeBank;
 
@@ -29,32 +30,48 @@ internal static class FakeBankEndpoints
 
     /// <summary>
     /// Pays the Charge if it is active and not expired. The check and the change are one conditional UPDATE, so of
-    /// two payments at the same time only one goes through.
+    /// two payments at the same time only one goes through; the webhook to the platform is queued with it.
     /// </summary>
     private static async Task<IResult> PayAsync(
-        string txid, FakePixDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+        string txid, FakePixDbContext db, WebhookDispatcher webhooks, TimeProvider clock, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var endToEndId = NewEndToEndId(now);
 
-        var paid = await db.Charges
-            .Where(c => c.Txid == txid && c.Status == ChargeStatus.Active && c.ExpiresAt > now)
-            .ExecuteUpdateAsync(
-                update => update
-                    .SetProperty(c => c.Status, ChargeStatus.Completed)
-                    .SetProperty(c => c.EndToEndId, endToEndId)
-                    .SetProperty(c => c.PaidAt, now),
-                cancellationToken);
+        var pix = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var paid = await db.Charges
+                .Where(c => c.Txid == txid && c.Status == ChargeStatus.Active && c.ExpiresAt > now)
+                .ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(c => c.Status, ChargeStatus.Completed)
+                        .SetProperty(c => c.EndToEndId, endToEndId)
+                        .SetProperty(c => c.PaidAt, now),
+                    cancellationToken);
+            if (paid == 0)
+            {
+                return null;
+            }
+
+            var amount = await db.Charges.Where(c => c.Txid == txid).Select(c => c.Amount).SingleAsync(cancellationToken);
+            var received = new PixJson(endToEndId, txid, ChargeJson.Money(amount), now);
+            webhooks.Enqueue(received);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return received;
+        });
+
+        if (pix is not null)
+        {
+            return Results.Ok(pix);
+        }
 
         var charge = await db.Charges.AsNoTracking().SingleOrDefaultAsync(c => c.Txid == txid, cancellationToken);
         if (charge is null)
         {
             return PixProblems.ChargeNotFound(txid);
-        }
-
-        if (paid == 1)
-        {
-            return Results.Ok(new PixJson(endToEndId, charge.Txid, ChargeJson.Money(charge.Amount), now));
         }
 
         return PixProblems.InvalidOperation(

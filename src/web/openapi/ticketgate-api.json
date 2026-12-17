@@ -5,6 +5,50 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/tickets": {
+      "get": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR\nencodes, only while it is Valid.",
+        "operationId": "ListMyTickets",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TicketView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orders": {
       "post": {
         "tags": [
@@ -2028,6 +2072,14 @@
         "type": "string",
         "format": "binary"
       },
+      "TicketStatus": {
+        "enum": [
+          "Valid",
+          "CheckedIn",
+          "CancellationRequested",
+          "Cancelled"
+        ]
+      },
       "TicketTypeAvailability": {
         "required": [
           "id",
@@ -2092,6 +2144,67 @@
         },
         "description": "A Ticket Type in the form."
       },
+      "TicketView": {
+        "required": [
+          "id",
+          "orderCode",
+          "eventId",
+          "eventName",
+          "venue",
+          "city",
+          "state",
+          "timeZone",
+          "eventStartsAt",
+          "ticketTypeName",
+          "status",
+          "qrCode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderCode": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "eventStartsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticketTypeName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "qrCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -2140,6 +2253,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Tickets"
+    },
     {
       "name": "Orders"
     },

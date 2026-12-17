@@ -10,7 +10,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     // Same origin in dev too (ADR 0003): the browser only talks to Vite, which forwards /api.
-    proxy: apiTarget ? { '/api': { target: apiTarget, changeOrigin: true, secure: false } } : undefined,
+    // ws: the SignalR hub (/api/hubs/orders) upgrades to a WebSocket through the same proxy.
+    proxy: apiTarget
+      ? { '/api': { target: apiTarget, changeOrigin: true, secure: false, ws: true } }
+      : undefined,
   },
   test: {
     environment: 'jsdom',

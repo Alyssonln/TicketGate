@@ -15,6 +15,9 @@ public sealed class PixGatewayOptions
     public Uri? BaseUrl { get; set; }
 
     public string ApiKey { get; set; } = "";
+
+    /// <summary>The key the provider signs its webhooks with; without one, every webhook is refused.</summary>
+    public string WebhookSecret { get; set; } = "";
 }
 
 /// <summary>

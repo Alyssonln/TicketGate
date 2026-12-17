@@ -49,6 +49,15 @@ public sealed partial class OrderTests
     }
 
     [Fact]
+    public void The_order_a_charge_belongs_to_is_found_from_its_txid()
+    {
+        var order = Place(AnEvent.Build(), (null, 1));
+
+        Order.IdFromChargeTxid(order.ChargeTxid).ShouldBe(order.Id);
+        Order.IdFromChargeTxid("naoexisteessacobrancanaplataforma").ShouldBeNull();
+    }
+
+    [Fact]
     public void An_order_needs_at_least_one_ticket()
     {
         Should.Throw<DomainException>(() => Order.Place(Buyer, AnEvent.Build(), [], "TG-ABCDEF", null, Now, Now.AddMinutes(17)));
@@ -98,6 +107,37 @@ public sealed partial class OrderTests
         order.PixCopiaECola.ShouldBe("00020101021226...6304ABCD");
         order.ChargeExpiresAt.ShouldBe(Now.AddMinutes(15).AddSeconds(3));
         order.ExpiresAt.ShouldBe(Now.AddMinutes(17).AddSeconds(3));
+    }
+
+    [Fact]
+    public void Paying_an_order_awaiting_payment_marks_it_paid_and_announces_it()
+    {
+        var order = Place(AnEvent.Build(), (null, 2));
+
+        order.MarkPaid(Now.AddMinutes(3));
+
+        order.Status.ShouldBe(OrderStatus.Paid);
+        order.PaidAt.ShouldBe(Now.AddMinutes(3));
+        order.DomainEvents.ShouldBe([new OrderPaid(order)]);
+    }
+
+    [Fact]
+    public void A_pix_paid_once_the_reservation_ended_does_not_pay_the_order()
+    {
+        var order = Place(AnEvent.Build(), (null, 1));
+
+        Should.Throw<DomainException>(() => order.MarkPaid(order.ExpiresAt));
+        order.Status.ShouldBe(OrderStatus.AwaitingPayment);
+        order.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void An_order_is_paid_only_once()
+    {
+        var order = Place(AnEvent.Build(), (null, 1));
+        order.MarkPaid(Now.AddMinutes(1));
+
+        Should.Throw<DomainException>(() => order.MarkPaid(Now.AddMinutes(2)));
     }
 
     /// <summary>Places an order now, reserved for 17 minutes; a null Ticket Type means the Event's first.</summary>

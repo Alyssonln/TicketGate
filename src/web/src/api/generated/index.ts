@@ -6,3 +6,4 @@ export * from './health/health';
 export * from './images/images';
 export * from './me/me';
 export * from './orders/orders';
+export * from './tickets/tickets';
