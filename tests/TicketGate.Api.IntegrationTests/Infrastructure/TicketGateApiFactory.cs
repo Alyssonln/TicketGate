@@ -25,7 +25,14 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
 
-    public FakeTimeProvider Clock { get; } = new(InitialTime);
+    /// <summary>The API's clock for the current test; <see cref="ResetClock"/> gives the next test a fresh one.</summary>
+    public FakeTimeProvider Clock { get; private set; } = new(InitialTime);
+
+    /// <summary>
+    /// Puts the clock back to <see cref="InitialTime"/>. A FakeTimeProvider never goes back in time, so a test
+    /// that advanced it gets a new one; the API keeps seeing whichever is current.
+    /// </summary>
+    public void ResetClock() => Clock = new FakeTimeProvider(InitialTime);
 
     /// <summary>Optional directory served as the API's web root (where the built SPA lives in production).</summary>
     public string? WebRoot { get; init; }
@@ -45,7 +52,22 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<TimeProvider>(new CurrentClock(this));
         });
+    }
+
+    /// <summary>The API's TimeProvider: whatever <see cref="Clock"/> is now.</summary>
+    private sealed class CurrentClock(TicketGateApiFactory factory) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => factory.Clock.GetUtcNow();
+
+        public override TimeZoneInfo LocalTimeZone => factory.Clock.LocalTimeZone;
+
+        public override long TimestampFrequency => factory.Clock.TimestampFrequency;
+
+        public override long GetTimestamp() => factory.Clock.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            factory.Clock.CreateTimer(callback, state, dueTime, period);
     }
 }

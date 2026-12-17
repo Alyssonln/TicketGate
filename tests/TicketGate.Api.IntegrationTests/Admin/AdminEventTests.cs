@@ -9,6 +9,9 @@ namespace TicketGate.Api.IntegrationTests.Admin;
 /// <summary>The Administrator creates a draft with its Ticket Types, edits it, uploads the cover and publishes it.</summary>
 public sealed class AdminEventTests(PostgresApi fixture) : PostgresApiTest(fixture)
 {
+    private static readonly string[] None = [];
+    private static readonly AdminTicketTypeBody[] NoTicketTypes = [];
+
     private AdminArrangement Admin => new(Api);
 
     [Fact]
@@ -23,7 +26,8 @@ public sealed class AdminEventTests(PostgresApi fixture) : PostgresApiTest(fixtu
         var id = await AdminArrangement.CreateAsync(admin, form);
 
         var created = await AdminArrangement.GetAsync(admin, id);
-        (created with { TicketTypes = [] }).ShouldBe(new AdminEventBody(
+        // Records compare lists by reference: the lists are checked on their own, below.
+        (created with { MissingForPublication = None, TicketTypes = NoTicketTypes }).ShouldBe(new AdminEventBody(
             id,
             "Festival Aurora",
             "Line-up:\nAna Vitória",
@@ -40,8 +44,9 @@ public sealed class AdminEventTests(PostgresApi fixture) : PostgresApiTest(fixtu
             PurchaseLimit: 6,
             "Draft",
             CoverImageId: null,
-            MissingForPublication: ["Cover"],
-            TicketTypes: []));
+            MissingForPublication: None,
+            TicketTypes: NoTicketTypes));
+        created.MissingForPublication.ShouldBe(["Cover"]);
         created.TicketTypes.Select(t => (t.Name, t.Price, t.Capacity, t.Available))
             .ShouldBe([("Pista", 180m, 100, 100), ("VIP", 420.5m, 20, 20)]);
     }

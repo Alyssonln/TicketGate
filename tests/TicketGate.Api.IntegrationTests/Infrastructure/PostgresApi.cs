@@ -47,7 +47,7 @@ public sealed class PostgresApi : IAsyncLifetime
             await _respawner.ResetAsync(connection);
         }
 
-        Factory.Clock.SetUtcNow(TicketGateApiFactory.InitialTime);
+        Factory.ResetClock();
     }
 
     /// <summary>Returns null while the schema has no tables yet: Respawn refuses to run on an empty schema.</summary>
