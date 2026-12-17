@@ -29,8 +29,8 @@ public sealed partial class PlaceOrderTests(PostgresApi fixture) : PostgresApiTe
         var response = await buyer.PlaceAsync(new PlaceOrderBody(@event.Id, [new(pista.Id, 2), new(vip.Id, 1)]));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        response.Headers.Location!.ToString().ShouldStartWith("/api/orders/");
         var order = await BuyerSession.ReadAsync(response);
+        response.Headers.Location!.ToString().ShouldEndWith($"/api/orders/{order.Id}");
         order.Status.ShouldBe("AwaitingPayment");
         ReadableCode().IsMatch(order.Code).ShouldBeTrue(order.Code);
         order.EventId.ShouldBe(@event.Id);
