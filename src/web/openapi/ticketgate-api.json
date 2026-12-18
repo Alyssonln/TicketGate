@@ -1305,7 +1305,7 @@
             }
           },
           "409": {
-            "description": "An Order was paid, so date, time, time zone and venue stay (EventScheduleLocked); or a Ticket Type with Orders\r\nwould be removed (TicketTypeHasOrders).",
+            "description": "Date, time, time zone and venue stay once an Order is paid (EventScheduleLocked), or a Ticket Type with Orders would be removed (TicketTypeHasOrders).",
             "content": {
               "application/problem+json": {
                 "schema": {

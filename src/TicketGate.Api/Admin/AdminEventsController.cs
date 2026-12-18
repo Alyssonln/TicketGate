@@ -67,10 +67,7 @@ public sealed class AdminEventsController(
     /// </summary>
     /// <response code="400">The form breaks a rule, the capacity below what is taken included: the field at fault is named.</response>
     /// <response code="404">There is no Event with this id.</response>
-    /// <response code="409">
-    /// An Order was paid, so date, time, time zone and venue stay (EventScheduleLocked); or a Ticket Type with Orders
-    /// would be removed (TicketTypeHasOrders).
-    /// </response>
+    /// <response code="409">Date, time, time zone and venue stay once an Order is paid (EventScheduleLocked), or a Ticket Type with Orders would be removed (TicketTypeHasOrders).</response>
     [HttpPut("{id:guid}", Name = "UpdateAdminEvent")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
