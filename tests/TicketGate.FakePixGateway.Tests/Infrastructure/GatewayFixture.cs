@@ -76,6 +76,13 @@ public sealed class GatewayFactory(string connectionString) : WebApplicationFact
     /// <summary>Where the gateway's webhooks land.</summary>
     public PlatformWebhookEndpoint Platform { get; } = new();
 
+    /// <summary>
+    /// The same gateway (database, clock, platform endpoint) with <c>FakePix:DemoMode</c> on: the Fake Bank's chaos
+    /// mode works there. Booted on first use; disposed with this factory.
+    /// </summary>
+    public WebApplicationFactory<Program> DemoMode =>
+        field ??= WithWebHostBuilder(builder => builder.UseSetting("FakePix:DemoMode", "true"));
+
     /// <summary>A FakeTimeProvider never goes back in time, so each test gets a new one.</summary>
     public void ResetClock() => Clock = new FakeTimeProvider(InitialTime);
 

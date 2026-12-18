@@ -30,11 +30,34 @@ internal static class FakeBankEndpoints
 
     /// <summary>
     /// Pays the Charge if it is active and not expired. The check and the change are one conditional UPDATE, so of
-    /// two payments at the same time only one goes through; the webhook to the platform is queued with it.
+    /// two payments at the same time only one goes through; the webhook to the platform is queued with it. The body,
+    /// optional, asks for chaos (<see cref="ChaosRequest"/>), refused unless in demo mode.
     /// </summary>
     private static async Task<IResult> PayAsync(
-        string txid, FakePixDbContext db, WebhookDispatcher webhooks, TimeProvider clock, CancellationToken cancellationToken)
+        string txid,
+        ChaosRequest? chaos,
+        FakePixDbContext db,
+        WebhookDispatcher webhooks,
+        IOptions<FakePixOptions> options,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
     {
+        var settings = options.Value;
+        chaos ??= ChaosRequest.None;
+        if (chaos.IsRequested && !settings.DemoMode)
+        {
+            return PixProblems.ChaosModeOff();
+        }
+
+        var delay = TimeSpan.FromSeconds(chaos.AtrasoSegundos ?? 0);
+        if (delay < TimeSpan.Zero || delay > settings.Chaos.MaxDelay)
+        {
+            return PixProblems.InvalidOperation(
+                StatusCodes.Status400BadRequest,
+                $"atrasoSegundos vai de 0 a {settings.Chaos.MaxDelay.TotalSeconds.ToString(CultureInfo.InvariantCulture)}.");
+        }
+
+        var afterExpiry = chaos.AposExpiracao;
         var now = clock.GetUtcNow();
         var endToEndId = NewEndToEndId(now);
 
@@ -43,7 +66,7 @@ internal static class FakeBankEndpoints
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             var paid = await db.Charges
-                .Where(c => c.Txid == txid && c.Status == ChargeStatus.Active && c.ExpiresAt > now)
+                .Where(c => c.Txid == txid && c.Status == ChargeStatus.Active && (afterExpiry || c.ExpiresAt > now))
                 .ExecuteUpdateAsync(
                     update => update
                         .SetProperty(c => c.Status, ChargeStatus.Completed)
@@ -57,7 +80,7 @@ internal static class FakeBankEndpoints
 
             var amount = await db.Charges.Where(c => c.Txid == txid).Select(c => c.Amount).SingleAsync(cancellationToken);
             var received = new PixJson(endToEndId, txid, ChargeJson.Money(amount), now);
-            webhooks.Enqueue(received);
+            QueueWebhooks(webhooks, received, chaos, now + delay, settings.Chaos);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return received;
@@ -79,6 +102,21 @@ internal static class FakeBankEndpoints
             charge.Status == ChargeStatus.Active
                 ? "A cobrança expirou e não pode mais ser paga."
                 : $"A cobrança está {ChargeJson.StatusName(charge.Status)} e não pode ser paga.");
+    }
+
+    /// <summary>
+    /// The webhook of the payment, first sent at <paramref name="dueAt"/>: twice if duplicated (the copy at that
+    /// moment), and held back further if out of order, so whatever is queued meanwhile, its copy included, goes first.
+    /// </summary>
+    private static void QueueWebhooks(
+        WebhookDispatcher webhooks, PixJson pix, ChaosRequest chaos, DateTimeOffset dueAt, ChaosOptions settings)
+    {
+        if (chaos.Duplicado)
+        {
+            webhooks.Enqueue(pix, dueAt);
+        }
+
+        webhooks.Enqueue(pix, chaos.ForaDeOrdem ? dueAt + settings.OutOfOrderHold : dueAt);
     }
 
     private static async Task<IResult> PageAsync(
@@ -123,24 +161,15 @@ internal static class FakeBankEndpoints
         else if (charge.IsExpiredAt(now))
         {
             action = "<p class=\"refused\">Esta cobrança expirou e não pode mais ser paga.</p>";
+            if (options.DemoMode)
+            {
+                // The chaos mode forces what a real bank would refuse: a Pix after the Charge expired.
+                action += PayButton(charge.Txid, "Pagar após a expiração", afterExpiry: true, options);
+            }
         }
         else
         {
-            // The txid is [a-zA-Z0-9]{26,35} (checked on creation): safe inside the script.
-            action = $$"""
-                <button id="pay" type="button">Pagar {{html.Encode(amount)}}</button>
-                <p id="outcome" role="status"></p>
-                <script>
-                  document.getElementById('pay').addEventListener('click', async (event) => {
-                    event.target.disabled = true;
-                    const response = await fetch('/simulador/cob/{{charge.Txid}}/pagar', { method: 'POST' });
-                    if (response.ok) { location.reload(); return; }
-                    const problem = await response.json();
-                    document.getElementById('outcome').textContent = problem.detail ?? 'Não foi possível pagar.';
-                    event.target.disabled = false;
-                  });
-                </script>
-                """;
+            action = PayButton(charge.Txid, $"Pagar {amount}", afterExpiry: false, options);
         }
 
         return $"""
@@ -150,6 +179,56 @@ internal static class FakeBankEndpoints
             {request}
             {action}
             <p class="note">Banco de demonstração: nenhum dinheiro de verdade é movimentado.</p>
+            """;
+    }
+
+    /// <summary>
+    /// The pay button and, in demo mode, the chaos controls whose choices go as the payment's body. The txid is
+    /// [a-zA-Z0-9]{26,35} (checked on creation): safe inside the script.
+    /// </summary>
+    private static string PayButton(string txid, string label, bool afterExpiry, FakePixOptions options)
+    {
+        var chaos = options.DemoMode
+            ? $"""
+                <fieldset class="chaos">
+                  <legend>Modo caos (demo)</legend>
+                  <p class="note">Force falhas reais de integração e veja a plataforma continuar correta.</p>
+                  <label><input type="checkbox" id="duplicado"> Webhook duplicado</label>
+                  <label><input type="checkbox" id="foraDeOrdem"> Fora de ordem (segurado por {options.Chaos.OutOfOrderHold.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s)</label>
+                  <label>Atraso do webhook (segundos)
+                    <input type="number" id="atrasoSegundos" min="0" max="{options.Chaos.MaxDelay.TotalSeconds.ToString(CultureInfo.InvariantCulture)}" value="0"></label>
+                </fieldset>
+                """
+            : "";
+        var body = options.DemoMode
+            ? $$"""
+                body: JSON.stringify({
+                  duplicado: document.getElementById('duplicado').checked,
+                  foraDeOrdem: document.getElementById('foraDeOrdem').checked,
+                  atrasoSegundos: Number(document.getElementById('atrasoSegundos').value) || 0,
+                  aposExpiracao: {{(afterExpiry ? "true" : "false")}},
+                }),
+                headers: { 'Content-Type': 'application/json' },
+                """
+            : "";
+
+        return $$"""
+            {{chaos}}
+            <button id="pay" type="button">{{HtmlEncoder.Default.Encode(label)}}</button>
+            <p id="outcome" role="status"></p>
+            <script>
+              document.getElementById('pay').addEventListener('click', async (event) => {
+                event.target.disabled = true;
+                const response = await fetch('/simulador/cob/{{txid}}/pagar', {
+                  method: 'POST',
+                  {{body}}
+                });
+                if (response.ok) { location.reload(); return; }
+                const problem = await response.json();
+                document.getElementById('outcome').textContent = problem.detail ?? 'Não foi possível pagar.';
+                event.target.disabled = false;
+              });
+            </script>
             """;
     }
 
@@ -172,6 +251,10 @@ internal static class FakeBankEndpoints
                      background: #18181b; color: #fff; cursor: pointer; }
             button:disabled { opacity: 0.5; }
             code { word-break: break-all; }
+            .chaos { border: 1px dashed #b91c1c; border-radius: 8px; margin: 1rem 0; padding: 0.75rem; }
+            .chaos legend { color: #b91c1c; font-weight: 600; font-size: 0.875rem; }
+            .chaos label { display: block; margin: 0.375rem 0; font-size: 0.875rem; }
+            .chaos input[type=number] { width: 5rem; margin-left: 0.25rem; }
           </style>
         </head>
         <body>

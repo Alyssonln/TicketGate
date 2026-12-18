@@ -13,6 +13,7 @@
     <Project Path="tests/TicketGate.Api.IntegrationTests/TicketGate.Api.IntegrationTests.csproj" />
     <Project Path="tests/TicketGate.ArchitectureTests/TicketGate.ArchitectureTests.csproj" />
     <Project Path="tests/TicketGate.Domain.UnitTests/TicketGate.Domain.UnitTests.csproj" />
+    <Project Path="tests/TicketGate.EndToEndTests/TicketGate.EndToEndTests.csproj" />
     <Project Path="tests/TicketGate.FakePixGateway.Tests/TicketGate.FakePixGateway.Tests.csproj" />
   </Folder>
 </Solution>

@@ -33,12 +33,18 @@ jobs:
       - name: OpenAPI document is up to date
         run: git diff --exit-code -- src/web/openapi
 
+      # The end-to-end tests run the AppHost (Aspire.Hosting.Testing), whose projects serve HTTPS with the
+      # development certificate: create it and trust it for OpenSSL (the directory SSL_CERT_DIR names below).
+      - name: Development certificate
+        run: dotnet dev-certs https --trust
+
       # Integration tests start PostgreSQL with Testcontainers (Docker is available on the runner).
       # Ryuk (Testcontainers' cleanup container) is pulled from Docker Hub, which rate-limits shared
       # runner IPs; the runner is thrown away after the job, so there is nothing for it to clean up.
       - name: Test
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
+          SSL_CERT_DIR: /home/runner/.aspnet/dev-certs/trust:/usr/lib/ssl/certs
         run: dotnet test --solution TicketGate.slnx --configuration Release --no-build
 
   frontend:

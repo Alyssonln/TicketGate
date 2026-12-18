@@ -27,6 +27,25 @@ internal sealed class FakePixOptions
 
     /// <summary>Where and how the platform is told about Pix received.</summary>
     public WebhookOptions Webhook { get; set; } = new();
+
+    /// <summary>
+    /// The public demo: turns on the Fake Bank's chaos mode (<see cref="ChaosOptions"/>). Off, its controls are not
+    /// shown and a payment that asks for chaos is refused.
+    /// </summary>
+    public bool DemoMode { get; set; }
+
+    /// <summary>How the chaos mode misbehaves.</summary>
+    public ChaosOptions Chaos { get; set; } = new();
+}
+
+/// <summary>Settings under <c>FakePix:Chaos</c>.</summary>
+internal sealed class ChaosOptions
+{
+    /// <summary>How long an out-of-order webhook is held back, so the ones queued after it go first.</summary>
+    public TimeSpan OutOfOrderHold { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The longest delay a payer can ask for a webhook.</summary>
+    public TimeSpan MaxDelay { get; set; } = TimeSpan.FromMinutes(10);
 }
 
 /// <summary>Settings under <c>FakePix:Webhook</c>.</summary>

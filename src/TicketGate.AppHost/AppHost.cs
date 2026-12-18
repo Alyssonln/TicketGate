@@ -15,10 +15,16 @@ var pixWebhookSecret = builder.AddParameter("pix-webhook-secret", "dev-pix-webho
 // The Tickets' QR tokens are derived from it; the database keeps only their hashes. Never change it once in use.
 var ticketTokenKey = builder.AddParameter("ticket-token-key", "dev-ticket-token-key", secret: true);
 
+// DemoMode: on in development, which runs the demo. Turn it off with
+// `dotnet user-secrets set Parameters:demo-mode false` in this project.
+var demoMode = builder.AddParameter("demo-mode", "true");
+
 var fakePixGateway = builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
     .WithReference(fakePixDatabase)
     .WithEnvironment("FakePix__ApiKey", fakePixApiKey)
     .WithEnvironment("FakePix__Webhook__Secret", pixWebhookSecret)
+    // The demo turns on the Fake Bank's chaos mode (duplicated, out-of-order, late webhooks; Pix after expiry).
+    .WithEnvironment("FakePix__DemoMode", demoMode)
     .WaitFor(fakePixDatabase)
     .WithHttpHealthCheck("/health")
     // The Fake Bank page opens in the Buyer's browser.

@@ -27,9 +27,6 @@ internal sealed partial class WebhookDispatcher(
 
     private WebhookOptions Settings => options.Value.Webhook;
 
-    /// <summary>Queues the webhook of a Pix received; saved with whatever else the caller saves.</summary>
-    public void Enqueue(PixJson pix) => Enqueue(pix, clock.GetUtcNow());
-
     /// <summary>
     /// Queues a webhook about <paramref name="pix"/> (a Pix, or a Pix with its concluded Devoluções), first sent at
     /// <paramref name="dueAt"/>; saved with whatever else the caller saves.

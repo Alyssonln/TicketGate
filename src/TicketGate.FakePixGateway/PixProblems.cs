@@ -21,6 +21,13 @@ internal static class PixProblems
 
     public static IResult AccessDenied(string detail) => Problem("AcessoNegado", StatusCodes.Status401Unauthorized, detail);
 
+    /// <summary>The Fake Bank was asked for chaos outside the demo. Not BACEN's: the chaos mode is the Fake Bank's own.</summary>
+    public static IResult ChaosModeOff() =>
+        Results.Problem(
+            title: "ModoCaosDesligado",
+            statusCode: StatusCodes.Status403Forbidden,
+            detail: "O modo caos do Banco Simulado só funciona com DemoMode ligado.");
+
     private static IResult Problem(string type, int status, string detail) =>
         Results.Problem(type: $"https://pix.bcb.gov.br/api/v2/error/{type}", title: type, statusCode: status, detail: detail);
 }

@@ -38,3 +38,8 @@ public sealed record RefundBody(string Id, string RtrId, string Valor, RefundTim
 /// <summary>A Pix in a webhook, with the Devoluções of it that were concluded.</summary>
 public sealed record PixWithRefundsBody(
     string EndToEndId, string Txid, string Valor, DateTimeOffset Horario, IReadOnlyList<RefundBody>? Devolucoes);
+
+// The Fake Bank's chaos mode (only with DemoMode): the body of "/simulador/cob/{txid}/pagar".
+
+public sealed record ChaosBody(
+    bool Duplicado = false, bool ForaDeOrdem = false, int? AtrasoSegundos = null, bool AposExpiracao = false);

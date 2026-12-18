@@ -56,6 +56,10 @@ _Avoid_: Mock, PSP, banco
 Página do Gateway Pix Simulado que faz o papel do app do banco do Comprador, onde uma Cobrança é paga na demonstração.
 _Avoid_: Simulador, checkout, app do banco
 
+**Modo caos** (`Chaos`):
+Opções do Banco Simulado, só com `DemoMode`, que forçam falhas reais de integração ao pagar — webhook duplicado, fora de ordem, atrasado, Pix após a expiração da Cobrança — para mostrar a plataforma continuando correta.
+_Avoid_: Modo de falhas, modo de teste
+
 **Devolução** (`Refund`):
 Retorno, pelo Gateway, de um valor pago via Pix ao Comprador que o pagou: o de um Ingresso cancelado, ou o Pix inteiro que chegou depois de o Pedido ter expirado ou sido cancelado.
 _Avoid_: Estorno, reembolso, chargeback
