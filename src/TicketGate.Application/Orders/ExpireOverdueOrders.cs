@@ -54,10 +54,14 @@ public sealed partial class OverdueOrderSettlement(
         var paidPix = charge is { Status: PixChargeStatus.Completed } ? charge.Payments : [];
         foreach (var pix in paidPix)
         {
-            if (await payments.ApplyAsync(pix, cancellationToken))
+            switch (await payments.ApplyAsync(pix, cancellationToken))
             {
-                LogReconciled(logger, order.Code, pix.EndToEndId);
-                return OverdueOutcome.Paid;
+                case PixOutcome.Paid:
+                    LogReconciled(logger, order.Code, pix.EndToEndId);
+                    return OverdueOutcome.Paid;
+                case PixOutcome.ExpiredAndRefunded:
+                    // Paid too late: it expired the Order itself, and is given back.
+                    return OverdueOutcome.Expired;
             }
         }
 

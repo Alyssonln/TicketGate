@@ -20,11 +20,15 @@ public sealed record OrderBody(
     IReadOnlyList<OrderItemBody> Items,
     decimal Total,
     DateTimeOffset ExpiresAt,
-    OrderChargeBody? Charge);
+    OrderChargeBody? Charge,
+    OrderRefundBody? Refund = null);
 
 public sealed record OrderItemBody(Guid TicketTypeId, string TicketTypeName, decimal UnitPrice, int Quantity, decimal Subtotal);
 
 public sealed record OrderChargeBody(string PixCopiaECola, DateTimeOffset ExpiresAt);
+
+/// <summary>The Devolução of a Pix that arrived after the Order had ended.</summary>
+public sealed record OrderRefundBody(decimal Amount, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
 
 /// <summary>A refused Order's problem, with what the Buyer needs to adjust.</summary>
 public sealed record OrderProblemBody(

@@ -58,6 +58,12 @@ export const PlaceOrderResponse = zod.object({
   "charge": zod.union([zod.null(),zod.object({
   "pixCopiaECola": zod.string(),
   "expiresAt": zod.iso.datetime({"offset":true})
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
 })])
 })
 
@@ -91,6 +97,12 @@ export const GetOrderResponse = zod.object({
   "charge": zod.union([zod.null(),zod.object({
   "pixCopiaECola": zod.string(),
   "expiresAt": zod.iso.datetime({"offset":true})
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
 })])
 })
 
@@ -124,6 +136,12 @@ export const CancelOrderResponse = zod.object({
   "charge": zod.union([zod.null(),zod.object({
   "pixCopiaECola": zod.string(),
   "expiresAt": zod.iso.datetime({"offset":true})
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
 })])
 })
 

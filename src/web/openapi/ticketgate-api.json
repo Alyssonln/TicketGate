@@ -2024,7 +2024,8 @@
           "items",
           "total",
           "expiresAt",
-          "charge"
+          "charge",
+          "refund"
         ],
         "type": "object",
         "properties": {
@@ -2084,6 +2085,16 @@
                 "$ref": "#/components/schemas/OrderCharge"
               }
             ]
+          },
+          "refund": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderRefund"
+              }
+            ]
           }
         }
       },
@@ -2115,6 +2126,35 @@
           "subtotal": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "OrderRefund": {
+        "required": [
+          "amount",
+          "status",
+          "requestedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RefundStatus"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -2208,6 +2248,13 @@
         "enum": [
           "TicketType",
           "Cover"
+        ]
+      },
+      "RefundStatus": {
+        "enum": [
+          "Requested",
+          "Completed",
+          "Failed"
         ]
       },
       "RegisterRequest": {

@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { cancelOrder, getGetOrderQueryKey, useGetOrder } from '../../api/generated/orders/orders';
-import type { OrderDetails } from '../../api/generated/model';
+import type { OrderDetails, OrderRefund, RefundStatus } from '../../api/generated/model';
 import { Button } from '../../components/ui/button';
 import { formatBrl, formatEventDate, formatEventTime } from '../catalog/format';
 import { okBody } from '../catalog/responses';
@@ -41,7 +41,9 @@ export function CheckoutPage() {
       // While it awaits payment, read it again now and then: the real-time news may never arrive.
       refetchInterval: (query) => {
         const response = query.state.data;
-        return response?.status === 200 && response.data.status === 'AwaitingPayment'
+        // Also while a late Pix is being given back, until it is done.
+        return response?.status === 200 &&
+          (response.data.status === 'AwaitingPayment' || response.data.refund?.status === 'Requested')
           ? orderPollInterval
           : false;
       },
@@ -115,6 +117,8 @@ function Checkout({ order }: { order: OrderDetails }) {
               text="Os ingressos voltaram para a venda. Se ainda quiser ir, escolha de novo."
               eventId={order.eventId}
               linkText="Ver os ingressos de novo"
+              refund={order.refund}
+              after="a expiração"
             />
           ) : order.status === 'Cancelled' ? (
             <Ended
@@ -122,6 +126,8 @@ function Checkout({ order }: { order: OrderDetails }) {
               text="Você desistiu deste pedido e os ingressos voltaram para a venda."
               eventId={order.eventId}
               linkText="Voltar ao evento"
+              refund={order.refund}
+              after="o cancelamento"
             />
           ) : order.status === 'Paid' ? (
             <>
@@ -220,20 +226,52 @@ function Ended({
   text,
   eventId,
   linkText,
+  refund,
+  after,
 }: {
   title: string;
   text: string;
   eventId: string;
   linkText: string;
+  refund: OrderRefund | null;
+  after: string;
 }) {
   return (
     <>
       <h1 className="font-display-caps text-4xl">{title}</h1>
       <p className="mt-3 text-muted-foreground">{text}</p>
+      {refund && <RefundNotice refund={refund} after={after} />}
       <Button asChild className="mt-6">
         <Link to={`/eventos/${eventId}`}>{linkText}</Link>
       </Button>
     </>
+  );
+}
+
+const refundHeadline: Record<RefundStatus, string> = {
+  Requested: 'devolução em andamento',
+  Completed: 'valor devolvido',
+  Failed: 'não foi possível devolver',
+};
+
+/** A Pix that arrived after the Order ended pays nothing: it is given back in full, and the Buyer is told how that goes. */
+function RefundNotice({ refund, after }: { refund: OrderRefund; after: string }) {
+  const amount = formatBrl(refund.amount);
+  const detail =
+    refund.status === 'Completed'
+      ? `Os ${amount} voltaram para a conta que pagou o Pix.`
+      : refund.status === 'Requested'
+        ? `Os ${amount} voltam para a conta que pagou o Pix em instantes.`
+        : `Os ${amount} não puderam ser devolvidos automaticamente. Fale com a gente informando o código do pedido.`;
+  return (
+    <div
+      role="status"
+      aria-label="Devolução"
+      className="mt-6 rounded-card border-2 border-border bg-accent-soft p-4"
+    >
+      <p className="font-semibold">{`Pagamento recebido após ${after} — ${refundHeadline[refund.status]}`}</p>
+      <p className="mt-1 text-sm">{detail}</p>
+    </div>
   );
 }
 

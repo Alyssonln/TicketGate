@@ -8,7 +8,8 @@ using TicketGate.Application.Payments;
 namespace TicketGate.Infrastructure.Payments;
 
 /// <summary>
-/// Adapter: the Fake Pix Gateway's webhook. BACEN's body (<c>{"pix":[{endToEndId, txid, valor, horario}]}</c>),
+/// Adapter: the Fake Pix Gateway's webhook. BACEN's body (<c>{"pix":[{endToEndId, txid, valor, horario}]}</c>; a
+/// Pix that also lists <c>devolucoes</c> reports those instead),
 /// signed with HMAC-SHA256 under the shared secret: <c>X-Webhook-Signature: sha256=</c> + hex of the MAC of
 /// <c>{X-Webhook-Timestamp}.{body}</c>. A timestamp more than <see cref="Tolerance"/> away from now is a replay.
 /// </summary>
@@ -67,6 +68,7 @@ internal sealed class HmacPixWebhookReader(IOptions<PixGatewayOptions> options, 
         }
 
         var payments = new List<PixPayment>();
+        var refunds = new List<PixRefundNotice>();
         foreach (var pix in webhook?.Pix ?? [])
         {
             if (pix is not { EndToEndId: { Length: > 0 } endToEndId, Txid: { Length: > 0 } txid, Horario: { } paidAt }
@@ -75,13 +77,39 @@ internal sealed class HmacPixWebhookReader(IOptions<PixGatewayOptions> options, 
                 return new PixWebhookReading.Malformed();
             }
 
-            payments.Add(new PixPayment(endToEndId, txid, amount, paidAt.ToUniversalTime()));
+            if (pix.Devolucoes is not { Count: > 0 } devolucoes)
+            {
+                payments.Add(new PixPayment(endToEndId, txid, amount, paidAt.ToUniversalTime()));
+                continue;
+            }
+
+            // A Pix with Devoluções is BACEN telling how they went, not the Pix arriving again.
+            foreach (var refund in devolucoes)
+            {
+                if (refund is not { Id: { Length: > 0 } refundId, Status: { Length: > 0 } status })
+                {
+                    return new PixWebhookReading.Malformed();
+                }
+
+                if (status != BacenRefundJson.Done)
+                {
+                    continue;
+                }
+
+                if (refund.Horario?.Liquidacao is not { } completedAt)
+                {
+                    return new PixWebhookReading.Malformed();
+                }
+
+                refunds.Add(new PixRefundNotice(endToEndId, refundId, completedAt.ToUniversalTime()));
+            }
         }
 
-        return webhook?.Pix is null ? new PixWebhookReading.Malformed() : new PixWebhookReading.Payments(payments);
+        return webhook?.Pix is null ? new PixWebhookReading.Malformed() : new PixWebhookReading.Payments(payments, refunds);
     }
 
     private sealed record WebhookJson(IReadOnlyList<PixJson?>? Pix);
 
-    private sealed record PixJson(string? EndToEndId, string? Txid, string? Valor, DateTimeOffset? Horario);
+    private sealed record PixJson(
+        string? EndToEndId, string? Txid, string? Valor, DateTimeOffset? Horario, IReadOnlyList<BacenRefundJson?>? Devolucoes);
 }

@@ -39,6 +39,7 @@ export function anOrder(overrides: Partial<OrderDetails> = {}): OrderDetails {
         '00020101021226700014br.gov.bcb.pix2548pix.ticketgate.invalid/qr/abc5204000053039865802BR6304ABCD',
       expiresAt: new Date(now + 15 * 60_000 - 500).toISOString(),
     },
+    refund: null,
     ...overrides,
   };
 }

@@ -1,4 +1,5 @@
 using TicketGate.Application.Abstractions;
+using TicketGate.Application.Refunds;
 
 namespace TicketGate.Application.Payments;
 
@@ -6,10 +7,11 @@ namespace TicketGate.Application.Payments;
 public sealed record ReceivePixWebhookCommand(string Body, string? Timestamp, string? Signature);
 
 /// <summary>
-/// The provider says Charges were paid: each Pix is applied on its own (<see cref="PixPayments"/>), once however
-/// many times it is said. A failure throws, so the provider gets a 5xx and tries again.
+/// The provider says Charges were paid, each Pix applied on its own (<see cref="PixPayments"/>), and Devoluções were
+/// done (<see cref="RefundRequests"/>): each once, however many times it is said. A failure throws, so the provider
+/// gets a 5xx and tries again.
 /// </summary>
-public sealed class ReceivePixWebhookHandler(IPixWebhookReader reader, PixPayments payments)
+public sealed class ReceivePixWebhookHandler(IPixWebhookReader reader, PixPayments payments, RefundRequests refunds)
     : ICommandHandler<ReceivePixWebhookCommand, Result>
 {
     public async Task<Result> HandleAsync(ReceivePixWebhookCommand command, CancellationToken cancellationToken)
@@ -22,6 +24,11 @@ public sealed class ReceivePixWebhookHandler(IPixWebhookReader reader, PixPaymen
                 foreach (var pix in received.Pix)
                 {
                     await payments.ApplyAsync(pix, cancellationToken);
+                }
+
+                foreach (var refund in received.Refunds)
+                {
+                    await refunds.CompleteAsync(refund, cancellationToken);
                 }
 
                 return Result.Success();

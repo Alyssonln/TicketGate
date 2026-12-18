@@ -24,6 +24,10 @@ internal sealed record LocationJson(long Id, string Location, string TipoCob);
 /// <summary>A Pix received, as listed in a Charge and returned by the Fake Bank.</summary>
 internal sealed record PixJson(string EndToEndId, string Txid, string Valor, DateTimeOffset Horario);
 
+/// <summary>A Pix in a webhook with the Devoluções of it that were concluded (BACEN's <c>devolucoes</c>).</summary>
+internal sealed record PixWithRefundsJson(
+    string EndToEndId, string Txid, string Valor, DateTimeOffset Horario, IReadOnlyList<Refunds.RefundJson> Devolucoes);
+
 internal sealed record ChargeJson(
     CalendarJson Calendario,
     string Txid,

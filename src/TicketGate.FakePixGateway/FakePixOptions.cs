@@ -22,6 +22,9 @@ internal sealed class FakePixOptions
     /// <summary>Host of the payload URLs the BR Codes point at; nothing answers there, so no real bank app can pay.</summary>
     public string LocationHost { get; set; } = "pix.ticketgate.invalid";
 
+    /// <summary>How long a Devolução is processing (EM_PROCESSAMENTO) before it is given back (DEVOLVIDO).</summary>
+    public TimeSpan RefundProcessingTime { get; set; } = TimeSpan.FromSeconds(5);
+
     /// <summary>Where and how the platform is told about Pix received.</summary>
     public WebhookOptions Webhook { get; set; } = new();
 }

@@ -26,3 +26,15 @@ public sealed record ChargeBody(
     IReadOnlyList<PixBody>? Pix);
 
 public sealed record RemoveChargeBody(string Status);
+
+// BACEN's Devolução ("pix/{e2eid}/devolucao/{id}").
+
+public sealed record RequestRefundBody(string Valor);
+
+public sealed record RefundTimesBody(DateTimeOffset Solicitacao, DateTimeOffset? Liquidacao = null);
+
+public sealed record RefundBody(string Id, string RtrId, string Valor, RefundTimesBody Horario, string Status);
+
+/// <summary>A Pix in a webhook, with the Devoluções of it that were concluded.</summary>
+public sealed record PixWithRefundsBody(
+    string EndToEndId, string Txid, string Valor, DateTimeOffset Horario, IReadOnlyList<RefundBody>? Devolucoes);

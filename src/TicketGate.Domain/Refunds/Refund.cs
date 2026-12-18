@@ -1,0 +1,81 @@
+using TicketGate.Domain.Orders;
+
+namespace TicketGate.Domain.Refunds;
+
+/// <summary>Requested → Completed | Failed; Completed and Failed are final.</summary>
+public enum RefundStatus
+{
+    Requested,
+    Completed,
+    Failed,
+}
+
+/// <summary>Why the money goes back.</summary>
+public enum RefundReason
+{
+    /// <summary>
+    /// A Pix arrived for an Order no longer awaiting payment (expired, given up, or somehow paid already): it paid
+    /// nothing, so all of it goes back.
+    /// </summary>
+    LatePix,
+}
+
+/// <summary>
+/// Aggregate root: a Devolução, money of a received Pix given back to the Buyer who paid it, through the Pix provider.
+/// It is recorded with whatever made it due, in one transaction, then asked of the provider; status changes are
+/// conditional UPDATEs (ADR 0002), so a webhook and a sweep reporting the same outcome move it once.
+/// </summary>
+public sealed class Refund
+{
+    private Refund()
+    {
+        EndToEndId = null!;
+        Amount = null!;
+    }
+
+    public Guid Id { get; private set; }
+    public Guid OrderId { get; private set; }
+    public Guid BuyerId { get; private set; }
+
+    /// <summary>The Pix given back.</summary>
+    public string EndToEndId { get; private set; }
+
+    public Money Amount { get; private set; }
+    public RefundReason Reason { get; private set; }
+    public RefundStatus Status { get; private set; }
+    public DateTimeOffset RequestedAt { get; private set; }
+
+    /// <summary>When the provider gave it back, once it is <see cref="RefundStatus.Completed"/>.</summary>
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    /// <summary>Its id at the Pix provider (BACEN's Devolução id): its own id in hex, 32 characters.</summary>
+    public string ProviderId => Id.ToString("N");
+
+    /// <summary>The id of the Refund with this provider id (<see cref="ProviderId"/> read back); null if none could.</summary>
+    public static Guid? IdFromProviderId(string providerId) =>
+        Guid.TryParseExact(providerId, "N", out var id) ? id : null;
+
+    /// <summary>Gives back <paramref name="amount"/> reais of a Pix that arrived for <paramref name="order"/> after it ended.</summary>
+    public static Refund OfLatePix(Order order, string endToEndId, decimal amount, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentException.ThrowIfNullOrWhiteSpace(endToEndId);
+
+        if (amount <= 0)
+        {
+            throw new DomainException("A Refund gives back a positive amount.");
+        }
+
+        return new Refund
+        {
+            Id = Guid.CreateVersion7(now),
+            OrderId = order.Id,
+            BuyerId = order.BuyerId,
+            EndToEndId = endToEndId,
+            Amount = Money.Brl(amount),
+            Reason = RefundReason.LatePix,
+            Status = RefundStatus.Requested,
+            RequestedAt = now,
+        };
+    }
+}

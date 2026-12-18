@@ -3,6 +3,7 @@ using TicketGate.FakePixGateway;
 using TicketGate.FakePixGateway.FakeBank;
 using TicketGate.FakePixGateway.Charges;
 using TicketGate.FakePixGateway.Persistence;
+using TicketGate.FakePixGateway.Refunds;
 using TicketGate.FakePixGateway.Webhooks;
 
 // The Fake Pix Gateway: imitates a Pix provider (a subset of BACEN's Pix API) for the platform, which talks to
@@ -42,8 +43,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseApiKeyFor("/cob");
+app.UseApiKeyFor("/pix");
 
 app.MapChargeApi();
+app.MapRefundApi();
 app.MapFakeBank();
 app.MapDefaultEndpoints();
 

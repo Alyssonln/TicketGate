@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using TicketGate.FakePixGateway.Charges;
+using TicketGate.FakePixGateway.Refunds;
 using TicketGate.FakePixGateway.Webhooks;
 
 namespace TicketGate.FakePixGateway.Persistence;
@@ -14,6 +15,8 @@ internal sealed class FakePixDbContext(DbContextOptions<FakePixDbContext> option
     public DbSet<Charge> Charges => Set<Charge>();
 
     public DbSet<OutgoingWebhook> Webhooks => Set<OutgoingWebhook>();
+
+    public DbSet<Refund> Refunds => Set<Refund>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +34,17 @@ internal sealed class FakePixDbContext(DbContextOptions<FakePixDbContext> option
         charge.Property(c => c.Status).HasConversion<string>().HasMaxLength(32);
         charge.Property(c => c.EndToEndId).HasMaxLength(32);
         charge.HasIndex(c => c.EndToEndId).IsUnique();
+
+        var refund = modelBuilder.Entity<Refund>();
+        refund.ToTable("Refunds");
+        refund.HasKey(r => r.Id);
+        refund.Property(r => r.Id).UseIdentityAlwaysColumn();
+        refund.Property(r => r.EndToEndId).HasMaxLength(32);
+        refund.Property(r => r.RefundId).HasMaxLength(35);
+        refund.HasIndex(r => new { r.EndToEndId, r.RefundId }).IsUnique();
+        refund.Property(r => r.ReturnId).HasMaxLength(32);
+        refund.HasIndex(r => r.ReturnId).IsUnique();
+        refund.Property(r => r.Amount).HasPrecision(12, 2);
 
         var webhook = modelBuilder.Entity<OutgoingWebhook>();
         webhook.ToTable("OutgoingWebhooks");

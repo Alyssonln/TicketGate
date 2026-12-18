@@ -1,5 +1,6 @@
 using TicketGate.Domain.Events;
 using TicketGate.Domain.Orders;
+using TicketGate.Domain.Refunds;
 
 namespace TicketGate.Application.Orders;
 
@@ -21,9 +22,11 @@ public sealed record OrderDetails(
     IReadOnlyList<OrderItemDetails> Items,
     decimal Total,
     DateTimeOffset ExpiresAt,
-    OrderCharge? Charge)
+    OrderCharge? Charge,
+    OrderRefund? Refund)
 {
-    public static OrderDetails From(Order order, Event @event, DateTimeOffset now)
+    /// <param name="refund">The Order's Devolução, if a Pix arrived after it ended.</param>
+    public static OrderDetails From(Order order, Event @event, DateTimeOffset now, Refund? refund = null)
     {
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(@event);
@@ -48,12 +51,19 @@ public sealed record OrderDetails(
             order.ExpiresAt,
             order is { PixCopiaECola: { } brCode, ChargeExpiresAt: { } chargeExpiresAt }
                 ? new OrderCharge(brCode, chargeExpiresAt)
-                : null);
+                : null,
+            refund is null ? null : new OrderRefund(refund.Amount.Amount, refund.Status, refund.RequestedAt, refund.CompletedAt));
     }
 }
 
 /// <summary>An item of the Order, at its frozen unit price.</summary>
 public sealed record OrderItemDetails(Guid TicketTypeId, string TicketTypeName, decimal UnitPrice, int Quantity, decimal Subtotal);
+
+/// <summary>
+/// A Pix that arrived after the Order ended, being given back in full: <see cref="RefundStatus.Requested"/> until the
+/// provider confirms it (Completed), or Failed if it turned it down.
+/// </summary>
+public sealed record OrderRefund(decimal Amount, RefundStatus Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
 
 /// <summary>The Pix Charge: the "copia e cola" (also what the QR encodes) and until when it can be paid.</summary>
 public sealed record OrderCharge(string PixCopiaECola, DateTimeOffset ExpiresAt);

@@ -129,7 +129,53 @@ public sealed class PlatformAdapterTests(GatewayFixture fixture) : GatewayTest(f
 
         var reading = WebhookReader().Read(delivery.Body, delivery.Timestamp, delivery.Signature);
 
-        reading.ShouldBe(new PixWebhookReading.Payments([new PixPayment(pix.EndToEndId, Txid, 37m, pix.Horario)]), new PaymentsComparer());
+        reading.ShouldBe(
+            new PixWebhookReading.Payments([new PixPayment(pix.EndToEndId, Txid, 37m, pix.Horario)], []), new PaymentsComparer());
+    }
+
+    [Fact]
+    public async Task The_platform_asks_for_a_refund_which_processes_then_is_given_back()
+    {
+        var pix = await PaidPixAsync();
+        const string RefundId = "0193f7a1b2c37d4e8f9a0b1c2d3e4f99";
+
+        var requested = await Adapter().RequestRefundAsync(
+            new PixRefundRequest(pix.EndToEndId, RefundId, 37m), TestContext.Current.CancellationToken);
+
+        requested.ShouldBe(new PixRefundState(RefundId, PixRefundStatus.Processing, null));
+        Gateway.Clock.Advance(TimeSpan.FromSeconds(5));
+        (await Adapter().GetRefundAsync(pix.EndToEndId, RefundId, TestContext.Current.CancellationToken))
+            .ShouldBe(new PixRefundState(RefundId, PixRefundStatus.Completed, Gateway.Clock.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task A_refund_the_gateway_cannot_do_is_refused_and_one_never_asked_for_is_none()
+    {
+        var pix = await PaidPixAsync();
+
+        var refused = await Adapter().RequestRefundAsync(
+            new PixRefundRequest(pix.EndToEndId, "demais", 37.01m), TestContext.Current.CancellationToken);
+
+        refused.Status.ShouldBe(PixRefundStatus.Refused);
+        (await Adapter().GetRefundAsync(pix.EndToEndId, "nenhuma", TestContext.Current.CancellationToken)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_platform_reads_the_concluded_refund_from_the_gateways_webhook()
+    {
+        var pix = await PaidPixAsync();
+        await Gateway.DeliverWebhooksAsync();
+        const string RefundId = "0193f7a1b2c37d4e8f9a0b1c2d3e4f99";
+        await Adapter().RequestRefundAsync(new PixRefundRequest(pix.EndToEndId, RefundId, 37m), TestContext.Current.CancellationToken);
+        Gateway.Clock.Advance(TimeSpan.FromSeconds(5));
+        await Gateway.DeliverWebhooksAsync();
+        var delivery = Gateway.Platform.Received[1];
+
+        var reading = WebhookReader().Read(delivery.Body, delivery.Timestamp, delivery.Signature);
+
+        reading.ShouldBe(
+            new PixWebhookReading.Payments([], [new PixRefundNotice(pix.EndToEndId, RefundId, Gateway.Clock.GetUtcNow())]),
+            new PaymentsComparer());
     }
 
     [Fact]
@@ -147,6 +193,15 @@ public sealed class PlatformAdapterTests(GatewayFixture fixture) : GatewayTest(f
         reading.ShouldBeOfType<PixWebhookReading.Rejected>();
     }
 
+    private async Task<PixBody> PaidPixAsync()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+        var paid = await Gateway.CreateClient().PostAsync(
+            new Uri($"/simulador/cob/{Txid}/pagar", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        return (await paid.Content.ReadFromJsonAsync<PixBody>(TestContext.Current.CancellationToken))!;
+    }
+
     private HmacPixWebhookReader WebhookReader(string secret = GatewayFactory.WebhookSecret) =>
         new(Options.Create(new PixGatewayOptions { WebhookSecret = secret }), Gateway.Clock);
 
@@ -154,7 +209,8 @@ public sealed class PlatformAdapterTests(GatewayFixture fixture) : GatewayTest(f
     private sealed class PaymentsComparer : IEqualityComparer<PixWebhookReading>
     {
         public bool Equals(PixWebhookReading? x, PixWebhookReading? y) =>
-            x is PixWebhookReading.Payments a && y is PixWebhookReading.Payments b && a.Pix.SequenceEqual(b.Pix);
+            x is PixWebhookReading.Payments a && y is PixWebhookReading.Payments b
+            && a.Pix.SequenceEqual(b.Pix) && a.Refunds.SequenceEqual(b.Refunds);
 
         public int GetHashCode(PixWebhookReading obj) => 0;
     }

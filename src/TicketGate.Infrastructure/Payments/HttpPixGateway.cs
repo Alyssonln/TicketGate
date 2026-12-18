@@ -104,10 +104,79 @@ internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string txid, HttpContent? content, CancellationToken cancellationToken)
+    public async Task<PixRefundState> RequestRefundAsync(PixRefundRequest request, CancellationToken cancellationToken)
     {
-        using var message = new HttpRequestMessage(method, new Uri($"cob/{txid}", UriKind.Relative)) { Content = content };
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var response = await SendToAsync(
+            HttpMethod.Put,
+            RefundPath(request.EndToEndId, request.RefundId),
+            JsonContent.Create(new RefundPut(request.Amount.ToString("0.00", CultureInfo.InvariantCulture))),
+            cancellationToken);
+
+        // The provider turning it down (the Pix unknown to it, more than it brought in): asking again will not help.
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+        {
+            return new PixRefundState(request.RefundId, PixRefundStatus.Refused, null);
+        }
+
+        if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.OK))
+        {
+            throw new PixGatewayUnavailableException(
+                $"The Pix gateway did not take the Devolução {request.RefundId} ({(int)response.StatusCode}).");
+        }
+
+        return await ReadRefundAsync(response, request.RefundId, cancellationToken);
+    }
+
+    public async Task<PixRefundState?> GetRefundAsync(string endToEndId, string refundId, CancellationToken cancellationToken)
+    {
+        using var response = await SendToAsync(HttpMethod.Get, RefundPath(endToEndId, refundId), content: null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new PixGatewayUnavailableException($"The Pix gateway did not return the Devolução {refundId} ({(int)response.StatusCode}).");
+        }
+
+        return await ReadRefundAsync(response, refundId, cancellationToken);
+    }
+
+    private static string RefundPath(string endToEndId, string refundId) =>
+        $"pix/{Uri.EscapeDataString(endToEndId)}/devolucao/{Uri.EscapeDataString(refundId)}";
+
+    private static async Task<PixRefundState> ReadRefundAsync(
+        HttpResponseMessage response, string refundId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var refund = await response.Content.ReadFromJsonAsync<BacenRefundJson>(cancellationToken)
+                ?? throw new PixGatewayUnavailableException("The Pix gateway answered without a Devolução.");
+            return refund.Status switch
+            {
+                BacenRefundJson.Processing => new PixRefundState(refundId, PixRefundStatus.Processing, null),
+                BacenRefundJson.Done => new PixRefundState(refundId, PixRefundStatus.Completed, refund.Horario?.Liquidacao),
+                BacenRefundJson.NotDone => new PixRefundState(refundId, PixRefundStatus.Refused, null),
+                _ => throw new PixGatewayUnavailableException($"The Pix gateway gave the Devolução {refundId} an unknown status, {refund.Status}."),
+            };
+        }
+        catch (JsonException exception)
+        {
+            throw new PixGatewayUnavailableException($"The Pix gateway's answer for the Devolução {refundId} could not be read.", exception);
+        }
+    }
+
+    private Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string txid, HttpContent? content, CancellationToken cancellationToken) =>
+        SendToAsync(method, $"cob/{txid}", content, cancellationToken);
+
+    private async Task<HttpResponseMessage> SendToAsync(
+        HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = content };
         message.Headers.Add(ApiKeyHeader, options.Value.ApiKey);
 
         try
@@ -140,4 +209,6 @@ internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions
     private sealed record CobState(string Txid, string Status, IReadOnlyList<CobPix>? Pix);
 
     private sealed record CobPix(string EndToEndId, string Txid, string Valor, DateTimeOffset Horario);
+
+    private sealed record RefundPut(string Valor);
 }

@@ -9,6 +9,16 @@ internal static class PixProblems
     public static IResult ChargeNotFound(string txid) =>
         Problem("CobNaoEncontrado", StatusCodes.Status404NotFound, $"Nenhuma cobrança com o txid {txid}.");
 
+    /// <summary>The Devolução cannot be done as asked (BACEN's <c>DevolucaoInvalida</c>).</summary>
+    public static IResult InvalidRefund(string detail, int status = StatusCodes.Status400BadRequest) =>
+        Problem("DevolucaoInvalida", status, detail);
+
+    public static IResult PixNotFound(string endToEndId) =>
+        Problem("PixNaoEncontrado", StatusCodes.Status404NotFound, $"Nenhum Pix recebido com o endToEndId {endToEndId}.");
+
+    public static IResult RefundNotFound(string endToEndId, string id) =>
+        Problem("DevolucaoNaoEncontrada", StatusCodes.Status404NotFound, $"Nenhuma devolução {id} do Pix {endToEndId}.");
+
     public static IResult AccessDenied(string detail) => Problem("AcessoNegado", StatusCodes.Status401Unauthorized, detail);
 
     private static IResult Problem(string type, int status, string detail) =>

@@ -7,6 +7,7 @@ using TicketGate.Application.Health;
 using TicketGate.Application.Images;
 using TicketGate.Application.Orders;
 using TicketGate.Application.Payments;
+using TicketGate.Application.Refunds;
 using TicketGate.Application.Tickets;
 using TicketGate.Domain.Orders;
 
@@ -43,9 +44,11 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<CancelOrderCommand, Result<OrderDetails>>, CancelOrderHandler>();
 
         services.AddScoped<DomainEventDispatcher>();
+        services.AddScoped<RefundRequests>();
         services.AddScoped<PixPayments>();
         services.AddScoped<OverdueOrderSettlement>();
         services.AddScoped<ICommandHandler<ExpireOverdueOrdersCommand, ExpirySweepResult>, ExpireOverdueOrdersHandler>();
+        services.AddScoped<ICommandHandler<SettleRefundsCommand, RefundSweepResult>, SettleRefundsHandler>();
         services.AddScoped<ICommandHandler<ReceivePixWebhookCommand, Result>, ReceivePixWebhookHandler>();
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();

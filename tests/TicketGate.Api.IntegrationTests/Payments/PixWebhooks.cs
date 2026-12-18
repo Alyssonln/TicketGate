@@ -32,6 +32,35 @@ internal sealed class PixWebhooks(TicketGateApiFactory api)
         return pix;
     }
 
+    /// <summary>The provider says a Devolução of <paramref name="pix"/> was concluded (BACEN: inside the Pix, under <c>devolucoes</c>).</summary>
+    public Task<HttpResponseMessage> NotifyRefundAsync(PixBody pix, string refundId, decimal amount, DateTimeOffset completedAt) =>
+        SendAsync(JsonSerializer.Serialize(
+            new
+            {
+                pix = new[]
+                {
+                    new
+                    {
+                        pix.EndToEndId,
+                        pix.Txid,
+                        pix.Valor,
+                        pix.Horario,
+                        devolucoes = new[]
+                        {
+                            new
+                            {
+                                id = refundId,
+                                rtrId = "D88888888202612161200ABCDEFGHIJK",
+                                valor = amount.ToString("0.00", CultureInfo.InvariantCulture),
+                                horario = new { solicitacao = completedAt.AddSeconds(-5), liquidacao = completedAt },
+                                status = "DEVOLVIDO",
+                            },
+                        },
+                    },
+                },
+            },
+            JsonSerializerOptions.Web));
+
     public Task<HttpResponseMessage> NotifyAsync(PixBody pix, DateTimeOffset? signedAt = null, string? secret = null) =>
         SendAsync(JsonSerializer.Serialize(new { pix = new[] { pix } }, JsonSerializerOptions.Web), signedAt, secret);
 

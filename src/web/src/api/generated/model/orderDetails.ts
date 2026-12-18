@@ -6,6 +6,7 @@
  */
 import type { OrderCharge } from './orderCharge';
 import type { OrderItemDetails } from './orderItemDetails';
+import type { OrderRefund } from './orderRefund';
 import type { OrderStatus } from './orderStatus';
 
 export interface OrderDetails {
@@ -23,4 +24,5 @@ export interface OrderDetails {
   total: number;
   expiresAt: string;
   charge: null | OrderCharge;
+  refund: null | OrderRefund;
 }

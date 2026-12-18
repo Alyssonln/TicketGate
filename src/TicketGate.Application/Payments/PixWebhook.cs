@@ -7,6 +7,9 @@ namespace TicketGate.Application.Payments;
 /// <param name="PaidAt">When it was paid, by the provider's clock (UTC).</param>
 public sealed record PixPayment(string EndToEndId, string Txid, decimal Amount, DateTimeOffset PaidAt);
 
+/// <summary>The provider gave back (DEVOLVIDO) the Devolução <see cref="RefundId"/> of the Pix <see cref="EndToEndId"/>.</summary>
+public sealed record PixRefundNotice(string EndToEndId, string RefundId, DateTimeOffset CompletedAt);
+
 /// <summary>What a webhook from the provider turned out to be.</summary>
 public abstract record PixWebhookReading
 {
@@ -20,8 +23,11 @@ public abstract record PixWebhookReading
     /// <summary>Signed, but not a body the platform understands.</summary>
     public sealed record Malformed : PixWebhookReading;
 
-    /// <summary>The Pix it reports.</summary>
-    public sealed record Payments(IReadOnlyList<PixPayment> Pix) : PixWebhookReading;
+    /// <summary>
+    /// What it reports: Pix received, and Devoluções concluded (BACEN lists those inside the Pix they give back; such
+    /// a Pix is not reported as received again).
+    /// </summary>
+    public sealed record Payments(IReadOnlyList<PixPayment> Pix, IReadOnlyList<PixRefundNotice> Refunds) : PixWebhookReading;
 }
 
 /// <summary>

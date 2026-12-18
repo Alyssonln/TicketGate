@@ -129,39 +129,63 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         Guid orderId,
         OrderStatus to,
         System.Linq.Expressions.Expression<Func<Order, bool>> when,
-        CancellationToken cancellationToken) =>
-        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        CancellationToken cancellationToken)
+    {
+        // Inside the caller's transaction (a late Pix expiring its Order), it is part of that one.
+        if (db.Database.CurrentTransaction is not null)
+        {
+            return EndInTransactionAsync(orderId, to, when, cancellationToken);
+        }
+
+        return db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
-            var ended = await db.Orders
-                .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment)
-                .Where(when)
-                .ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, to), cancellationToken);
-            if (ended == 0)
+            var ended = await EndInTransactionAsync(orderId, to, when, cancellationToken);
+            if (ended)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+            else
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return false;
             }
 
-            var items = await db.Orders
-                .Where(o => o.Id == orderId)
-                .SelectMany(o => o.Items)
-                .Select(i => new { i.TicketTypeId, i.Quantity })
-                .ToListAsync(cancellationToken);
-
-            foreach (var item in items.OrderBy(i => i.TicketTypeId))
-            {
-                await db.Set<TicketType>()
-                    .Where(t => t.Id == item.TicketTypeId)
-                    .ExecuteUpdateAsync(
-                        update => update.SetProperty(t => t.Available, t => t.Available + item.Quantity),
-                        cancellationToken);
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-            return true;
+            return ended;
         });
+    }
+
+    private async Task<bool> EndInTransactionAsync(
+        Guid orderId,
+        OrderStatus to,
+        System.Linq.Expressions.Expression<Func<Order, bool>> when,
+        CancellationToken cancellationToken)
+    {
+        var ended = await db.Orders
+            .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment)
+            .Where(when)
+            .ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, to), cancellationToken);
+        if (ended == 0)
+        {
+            return false;
+        }
+
+        var items = await db.Orders
+            .Where(o => o.Id == orderId)
+            .SelectMany(o => o.Items)
+            .Select(i => new { i.TicketTypeId, i.Quantity })
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in items.OrderBy(i => i.TicketTypeId))
+        {
+            await db.Set<TicketType>()
+                .Where(t => t.Id == item.TicketTypeId)
+                .ExecuteUpdateAsync(
+                    update => update.SetProperty(t => t.Available, t => t.Available + item.Quantity),
+                    cancellationToken);
+        }
+
+        return true;
+    }
 
     private IQueryable<Order> Orders() => db.Orders.AsNoTracking().Include(o => o.Items);
 

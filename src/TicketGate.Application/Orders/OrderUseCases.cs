@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Payments;
+using TicketGate.Application.Refunds;
 using TicketGate.Domain.Events;
 using TicketGate.Domain.Orders;
 
@@ -259,7 +260,8 @@ public sealed partial class PlaceOrderHandler(
 public sealed record GetOrderQuery(Guid OrderId);
 
 /// <summary>One of the signed-in Buyer's Orders; another Buyer's is not found (null).</summary>
-public sealed class GetOrderHandler(IOrderRepository orders, IEventRepository events, ICurrentUser currentUser, TimeProvider clock)
+public sealed class GetOrderHandler(
+    IOrderRepository orders, IEventRepository events, IRefundRepository refunds, ICurrentUser currentUser, TimeProvider clock)
     : IQueryHandler<GetOrderQuery, OrderDetails?>
 {
     public async Task<OrderDetails?> HandleAsync(GetOrderQuery query, CancellationToken cancellationToken)
@@ -273,7 +275,8 @@ public sealed class GetOrderHandler(IOrderRepository orders, IEventRepository ev
             return null;
         }
 
-        return OrderDetails.From(order, @event, clock.GetUtcNow());
+        var refund = await refunds.FindLatestForOrderAsync(order.Id, cancellationToken);
+        return OrderDetails.From(order, @event, clock.GetUtcNow(), refund);
     }
 }
 

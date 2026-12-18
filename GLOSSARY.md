@@ -57,7 +57,7 @@ Página do Gateway Pix Simulado que faz o papel do app do banco do Comprador, on
 _Avoid_: Simulador, checkout, app do banco
 
 **Devolução** (`Refund`):
-Retorno, pelo Gateway, do valor de um Ingresso cancelado ao Comprador que o pagou.
+Retorno, pelo Gateway, de um valor pago via Pix ao Comprador que o pagou: o de um Ingresso cancelado, ou o Pix inteiro que chegou depois de o Pedido ter expirado ou sido cancelado.
 _Avoid_: Estorno, reembolso, chargeback
 
 ## Acesso

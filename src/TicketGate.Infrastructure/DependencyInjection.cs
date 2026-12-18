@@ -18,6 +18,8 @@ using TicketGate.Infrastructure.Images;
 using TicketGate.Infrastructure.Orders;
 using TicketGate.Infrastructure.Payments;
 using TicketGate.Infrastructure.Persistence;
+using TicketGate.Application.Refunds;
+using TicketGate.Infrastructure.Refunds;
 using TicketGate.Infrastructure.Tickets;
 using TicketGate.Application.Tickets;
 
@@ -59,6 +61,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<IImageStorage, PostgresImageStorage>();
         builder.Services.AddScoped<IOrderRepository, OrderRepository>();
         builder.Services.AddScoped<ITicketRepository, TicketRepository>();
+        builder.Services.AddScoped<IRefundRepository, RefundRepository>();
         builder.Services.AddScoped<IPixNotificationLog, PixNotificationLog>();
         builder.Services.AddScoped<IPixWebhookReader, HmacPixWebhookReader>();
         builder.Services.AddOptions<TicketOptions>().BindConfiguration(TicketOptions.Section);

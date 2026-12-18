@@ -21,6 +21,25 @@ public enum PixChargeStatus
 /// <summary>A Charge as the provider has it now, with the Pix that paid it (BACEN lists them under <c>pix</c>).</summary>
 public sealed record PixChargeState(string Txid, PixChargeStatus Status, IReadOnlyList<PixPayment> Payments);
 
+/// <summary>A Devolução asked of the provider: give back <see cref="Amount"/> reais of the Pix <see cref="EndToEndId"/>.</summary>
+/// <param name="RefundId">The platform's id for it: asking again with it never gives back twice.</param>
+public sealed record PixRefundRequest(string EndToEndId, string RefundId, decimal Amount);
+
+/// <summary>Where a Devolução stands at the provider.</summary>
+public enum PixRefundStatus
+{
+    /// <summary>Accepted, not given back yet (BACEN: EM_PROCESSAMENTO).</summary>
+    Processing,
+
+    /// <summary>Given back (BACEN: DEVOLVIDO).</summary>
+    Completed,
+
+    /// <summary>Turned down: the provider will not give it back as asked.</summary>
+    Refused,
+}
+
+public sealed record PixRefundState(string RefundId, PixRefundStatus Status, DateTimeOffset? CompletedAt);
+
 /// <summary>
 /// Port: the Pix provider. The platform talks to it only through this, so the Fake Pix Gateway can be swapped
 /// for a real one. Failures to reach it throw <see cref="PixGatewayUnavailableException"/>.
@@ -34,6 +53,12 @@ public interface IPixGateway
 
     /// <summary>Removes an unpaid Charge; one already paid or removed is left as it is.</summary>
     Task RemoveChargeAsync(string txid, CancellationToken cancellationToken);
+
+    /// <summary>Asks for a Devolução (again, with the same id, returns the same one).</summary>
+    Task<PixRefundState> RequestRefundAsync(PixRefundRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The Devolução as the provider has it now; null if it was never asked for.</summary>
+    Task<PixRefundState?> GetRefundAsync(string endToEndId, string refundId, CancellationToken cancellationToken);
 }
 
 /// <summary>The Gateway did not answer, or answered something the platform cannot use.</summary>

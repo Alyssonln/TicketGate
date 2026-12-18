@@ -7,9 +7,11 @@ using Scalar.AspNetCore;
 using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
 using TicketGate.Api.Orders;
+using TicketGate.Api.Sweeps;
 using TicketGate.Application;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Orders;
+using TicketGate.Application.Refunds;
 using TicketGate.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,7 +20,9 @@ builder.AddServiceDefaults();
 builder.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddOptions<OrderOptions>().BindConfiguration(OrderOptions.Section);
+builder.Services.AddOptions<RefundOptions>().BindConfiguration(RefundOptions.Section);
 builder.Services.AddHostedService<ExpirySweepWorker>();
+builder.Services.AddHostedService<RefundSweepWorker>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
