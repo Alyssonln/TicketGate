@@ -19,16 +19,16 @@ internal sealed class TicketRepository(TicketGateDbContext db) : ITicketReposito
     }
 
     public async Task<IReadOnlyList<TicketListing>> ListForBuyerAsync(Guid buyerId, CancellationToken cancellationToken) =>
-        await Listings(buyerId).ToListAsync(cancellationToken);
+        await Listings(db.Tickets.Where(t => t.BuyerId == buyerId)).ToListAsync(cancellationToken);
 
+    // Filtered before the projection: EF cannot translate a filter on what a constructor returns.
     public Task<TicketListing?> FindListingForBuyerAsync(Guid ticketId, Guid buyerId, CancellationToken cancellationToken) =>
-        Listings(buyerId).Where(t => t.Id == ticketId).SingleOrDefaultAsync(cancellationToken);
+        Listings(db.Tickets.Where(t => t.Id == ticketId && t.BuyerId == buyerId)).SingleOrDefaultAsync(cancellationToken);
 
-    private IQueryable<TicketListing> Listings(Guid buyerId) =>
-        from ticket in db.Tickets.AsNoTracking()
+    private IQueryable<TicketListing> Listings(IQueryable<Ticket> tickets) =>
+        from ticket in tickets.AsNoTracking()
         join order in db.Orders on ticket.OrderId equals order.Id
         join @event in db.Events on ticket.EventId equals @event.Id
-        where ticket.BuyerId == buyerId
         orderby @event.Schedule.StartsAt, ticket.Id
         select new TicketListing(
             ticket.Id,
