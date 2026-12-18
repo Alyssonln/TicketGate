@@ -63,6 +63,17 @@ internal sealed class TicketRepository(TicketGateDbContext db) : ITicketReposito
         return true;
     }
 
+    public async Task<bool> CheckInAsync(
+        Guid ticketId, Guid eventId, byte[] tokenHash, DateTimeOffset now, Guid administratorId, CancellationToken cancellationToken) =>
+        await db.Tickets
+            .Where(t => t.Id == ticketId && t.EventId == eventId && t.Status == TicketStatus.Valid && t.TokenHash == tokenHash)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(t => t.Status, TicketStatus.CheckedIn)
+                    .SetProperty(t => t.CheckedInAt, now)
+                    .SetProperty(t => t.CheckedInBy, administratorId),
+                cancellationToken) == 1;
+
     private IQueryable<TicketListing> Listings(IQueryable<Ticket> tickets) =>
         from ticket in tickets.AsNoTracking()
         join order in db.Orders on ticket.OrderId equals order.Id

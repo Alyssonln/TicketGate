@@ -199,6 +199,9 @@ public sealed class Event
         CoverImageId = imageId;
     }
 
+    /// <summary>When the door opens: <paramref name="opensBefore"/> the start. It closes when the Event ends.</summary>
+    public DateTimeOffset CheckInOpensAt(TimeSpan opensBefore) => Schedule.StartsAt - opensBefore;
+
     public SalesStatus SalesStatusAt(DateTimeOffset now)
     {
         if (now >= Schedule.SalesEndAt)

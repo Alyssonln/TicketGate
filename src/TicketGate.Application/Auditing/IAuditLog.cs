@@ -19,6 +19,7 @@ public static class AuditActions
     public const string CancellationApproved = nameof(CancellationApproved);
     public const string CancellationRefused = nameof(CancellationRefused);
     public const string TicketCancelled = nameof(TicketCancelled);
+    public const string TicketCheckedIn = nameof(TicketCheckedIn);
 }
 
 /// <summary>Port: the audit trail. Entries are written with the change they describe (same unit of work).</summary>

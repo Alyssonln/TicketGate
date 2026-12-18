@@ -118,6 +118,12 @@ function TicketCard({ ticket }: { ticket: TicketView }) {
       {valid && ticket.qrCode && (
         <div className="flex shrink-0 flex-col items-center gap-3 self-center">
           <QRCodeSVG value={ticket.qrCode} size={160} role="img" aria-label="QR code do ingresso" />
+          <p
+            className="font-mono text-xs"
+            title="Código do ingresso: digite na porta se a câmera não ler o QR"
+          >
+            {ticket.qrCode}
+          </p>
           <RegenerateQr
             ticketId={ticket.id}
             onDone={() => {

@@ -1,5 +1,6 @@
 export * from './account/account';
 export * from './admin-cancellations/admin-cancellations';
+export * from './admin-check-in/admin-check-in';
 export * from './admin-events/admin-events';
 export * from './admin-orders/admin-orders';
 export * from './admin-tickets/admin-tickets';

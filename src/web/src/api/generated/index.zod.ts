@@ -1,5 +1,6 @@
 export * from './account/account.zod';
 export * from './admin-cancellations/admin-cancellations.zod';
+export * from './admin-check-in/admin-check-in.zod';
 export * from './admin-events/admin-events.zod';
 export * from './admin-orders/admin-orders.zod';
 export * from './admin-tickets/admin-tickets.zod';

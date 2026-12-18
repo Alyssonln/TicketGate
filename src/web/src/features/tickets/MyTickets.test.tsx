@@ -28,6 +28,8 @@ describe('"Meus ingressos"', () => {
     expect(first.getByText('Válido')).toBeInTheDocument();
     expect(first.getByText('sábado, 20 de março de 2027 · 21:00 (horário de Brasília)')).toBeInTheDocument();
     expect(first.getByRole('img', { name: 'QR code do ingresso' })).toBeInTheDocument();
+    // Under the QR, its code, to type at the door when the camera cannot read it.
+    expect(first.getByText('token-do-primeiro-ingresso')).toBeInTheDocument();
   });
 
   it('shows the QR only while the ticket is valid', async () => {

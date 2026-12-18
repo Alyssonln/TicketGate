@@ -61,8 +61,11 @@ public sealed class Ticket
     /// <summary>The Holder's CPF, if given; shown only masked.</summary>
     public Cpf? HolderCpf { get; private set; }
 
-    /// <summary>When it was used at the entrance, once it is <see cref="TicketStatus.CheckedIn"/> (Check-in, #34).</summary>
+    /// <summary>When it was used at the entrance, once it is <see cref="TicketStatus.CheckedIn"/>.</summary>
     public DateTimeOffset? CheckedInAt { get; private set; }
+
+    /// <summary>The Administrator who let it in at the door.</summary>
+    public Guid? CheckedInBy { get; private set; }
 
     /// <summary>Issues the Ticket of one unit of <paramref name="item"/>, whose QR carries <paramref name="token"/>.</summary>
     public static Ticket Issue(Guid id, Order order, OrderItem item, string token, DateTimeOffset now)
@@ -172,6 +175,47 @@ public sealed class Ticket
         }
 
         Status = TicketStatus.Cancelled;
+    }
+
+    /// <summary>
+    /// Why this Ticket cannot enter <paramref name="event"/> at <paramref name="now"/>, or null when it can: its own
+    /// state first (another Event's, used, cancelled, cancellation pending), then the Check-in window, which opens
+    /// <paramref name="opensBefore"/> the start and closes when the Event ends.
+    /// </summary>
+    public CheckInRefusal? WhyNotCheckIn(Event @event, DateTimeOffset now, TimeSpan opensBefore)
+    {
+        ArgumentNullException.ThrowIfNull(@event);
+
+        if (@event.Id != EventId)
+        {
+            return CheckInRefusal.OtherEvent;
+        }
+
+        return Status switch
+        {
+            TicketStatus.CheckedIn => CheckInRefusal.AlreadyUsed,
+            TicketStatus.Cancelled => CheckInRefusal.Cancelled,
+            TicketStatus.CancellationRequested => CheckInRefusal.CancellationPending,
+            _ when now < @event.CheckInOpensAt(opensBefore) => CheckInRefusal.NotOpenYet,
+            _ when now >= @event.Schedule.EndsAt => CheckInRefusal.EventEnded,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Lets this Ticket in, once: CheckedIn at <paramref name="now"/> by <paramref name="administratorId"/>. The
+    /// database applies the same rule as a conditional UPDATE, which is what settles two scans at once.
+    /// </summary>
+    public void CheckIn(Event @event, DateTimeOffset now, TimeSpan opensBefore, Guid administratorId)
+    {
+        if (WhyNotCheckIn(@event, now, opensBefore) is { } refusal)
+        {
+            throw new DomainException($"The Ticket cannot be checked in: {refusal}.");
+        }
+
+        Status = TicketStatus.CheckedIn;
+        CheckedInAt = now;
+        CheckedInBy = administratorId;
     }
 
     public static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));

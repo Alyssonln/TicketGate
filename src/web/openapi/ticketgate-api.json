@@ -1049,6 +1049,87 @@
         }
       }
     },
+    "/api/admin/checkin": {
+      "post": {
+        "tags": [
+          "AdminCheckIn"
+        ],
+        "summary": "Lets the Ticket in, once, if it is a Valid Ticket of the Event and the door is open (from 3 hours before the start until the end). A refusal is an answer too (200, not accepted), with its reason.",
+        "operationId": "CheckInTicket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The code is blank.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/events": {
       "get": {
         "tags": [
@@ -2634,6 +2715,90 @@
           "Refused"
         ]
       },
+      "CheckInRefusal": {
+        "enum": [
+          "NotFound",
+          "OtherEvent",
+          "AlreadyUsed",
+          "Cancelled",
+          "CancellationPending",
+          "NotOpenYet",
+          "EventEnded",
+          null
+        ]
+      },
+      "CheckInRequest": {
+        "required": [
+          "eventId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A scan at the door: the Event being checked in, and what the Ticket's QR carries (scanned or typed)."
+      },
+      "CheckInResult": {
+        "required": [
+          "accepted",
+          "refusal",
+          "ticketTypeName",
+          "holderName",
+          "checkedInAt",
+          "opensAt"
+        ],
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "refusal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckInRefusal"
+              }
+            ]
+          },
+          "ticketTypeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkedInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "opensAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ComponentStatus": {
         "enum": [
           "Healthy",
@@ -3853,6 +4018,9 @@
     },
     {
       "name": "AdminCancellations"
+    },
+    {
+      "name": "AdminCheckIn"
     },
     {
       "name": "AdminEvents"

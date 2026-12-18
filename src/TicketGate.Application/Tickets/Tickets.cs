@@ -66,6 +66,14 @@ public interface ITicketRepository
     /// false when something else changed it first. Inside the caller's transaction.
     /// </summary>
     Task<bool> CancelAsync(Guid ticketId, TicketStatus from, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Valid → CheckedIn at <paramref name="now"/> by <paramref name="administratorId"/>, if the Ticket is still Valid,
+    /// of <paramref name="eventId"/>, and its current QR is <paramref name="tokenHash"/>'s (a conditional UPDATE: of two
+    /// scans at once, one wins); false otherwise.
+    /// </summary>
+    Task<bool> CheckInAsync(
+        Guid ticketId, Guid eventId, byte[] tokenHash, DateTimeOffset now, Guid administratorId, CancellationToken cancellationToken);
 }
 
 /// <summary>A paid Order gets one Ticket per unit, each with its own QR, in the transaction that paid it.</summary>
