@@ -23,7 +23,7 @@ public sealed class ReceivePixWebhookHandler(IPixWebhookReader reader, PixPaymen
             case PixWebhookReading.Payments received:
                 foreach (var pix in received.Pix)
                 {
-                    await payments.ApplyAsync(pix, cancellationToken);
+                    await payments.ApplyAsync(pix, PixSource.Webhook, cancellationToken);
                 }
 
                 foreach (var refund in received.Refunds)

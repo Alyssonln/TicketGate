@@ -1,5 +1,7 @@
 export * from './account/account.zod';
 export * from './admin-events/admin-events.zod';
+export * from './admin-orders/admin-orders.zod';
+export * from './admin-tickets/admin-tickets.zod';
 export * from './antiforgery/antiforgery.zod';
 export * from './events/events.zod';
 export * from './health/health.zod';

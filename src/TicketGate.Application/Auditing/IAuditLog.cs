@@ -22,4 +22,7 @@ public interface IAuditLog
 
     /// <summary>Everything done to one subject, oldest first.</summary>
     Task<IReadOnlyList<AuditEntry>> ListForAsync(Guid subjectId, CancellationToken cancellationToken);
+
+    /// <summary>Everything done to any of these subjects (e.g. an Order and its Tickets), oldest first.</summary>
+    Task<IReadOnlyList<AuditEntry>> ListForAsync(IReadOnlyCollection<Guid> subjectIds, CancellationToken cancellationToken);
 }

@@ -31,7 +31,7 @@ public sealed record OrderDetails(
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(@event);
 
-        var status = order.Status == OrderStatus.AwaitingPayment && order.IsExpiredAt(now) ? OrderStatus.Expired : order.Status;
+        var status = order.StatusAt(now);
         return new OrderDetails(
             order.Id,
             order.Code,

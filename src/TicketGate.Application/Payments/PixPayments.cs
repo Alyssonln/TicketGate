@@ -45,11 +45,11 @@ public sealed partial class PixPayments(
     TimeProvider clock,
     ILogger<PixPayments> logger)
 {
-    public async Task<PixOutcome> ApplyAsync(PixPayment pix, CancellationToken cancellationToken)
+    public async Task<PixOutcome> ApplyAsync(PixPayment pix, PixSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pix);
 
-        var applied = await unitOfWork.InTransactionAsync(work => ApplyInTransactionAsync(pix, work), cancellationToken);
+        var applied = await unitOfWork.InTransactionAsync(work => ApplyInTransactionAsync(pix, source, work), cancellationToken);
         if (applied.Refund is { } refund)
         {
             await refundRequests.SendAsync(refund, cancellationToken);
@@ -63,9 +63,11 @@ public sealed partial class PixPayments(
         return applied.Outcome;
     }
 
-    private async Task<Applied> ApplyInTransactionAsync(PixPayment pix, CancellationToken cancellationToken)
+    private async Task<Applied> ApplyInTransactionAsync(
+        PixPayment pix, PixSource source, CancellationToken cancellationToken)
     {
-        if (!await notifications.RecordAsync(pix, clock.GetUtcNow(), cancellationToken))
+        var now = clock.GetUtcNow();
+        if (!await notifications.RecordAsync(pix, now, source, cancellationToken))
         {
             LogRepeated(logger, pix.EndToEndId, pix.Txid);
             return Applied.Nothing;
@@ -78,7 +80,7 @@ public sealed partial class PixPayments(
             return Applied.Nothing;
         }
 
-        if (await orders.MarkPaidAsync(order.Id, pix.PaidAt, cancellationToken))
+        if (await orders.MarkPaidAsync(order.Id, pix.PaidAt, now, cancellationToken))
         {
             order.MarkPaid(pix.PaidAt);
             await domainEvents.DispatchAsync(order.DomainEvents, cancellationToken);
@@ -88,7 +90,6 @@ public sealed partial class PixPayments(
         }
 
         // Too late to pay it. Still awaiting payment, its Reservation ended before this Pix: it expires now.
-        var now = clock.GetUtcNow();
         var expired = order.Status == OrderStatus.AwaitingPayment && await orders.ExpireAsync(order.Id, now, cancellationToken);
         var refund = Refund.OfLatePix(order, pix.EndToEndId, pix.Amount, now);
         refunds.Add(refund);

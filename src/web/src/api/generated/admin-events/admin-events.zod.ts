@@ -208,3 +208,36 @@ export const GetAdminEventHistoryResponseItem = zod.object({
 })
 export const GetAdminEventHistoryResponse = zod.array(GetAdminEventHistoryResponseItem)
 
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export const GetAdminEventSalesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetAdminEventSalesResponse = zod.object({
+  "eventId": zod.uuid(),
+  "eventName": zod.string(),
+  "timeZone": zod.string(),
+  "sold": zod.int(),
+  "reserved": zod.int(),
+  "available": zod.int(),
+  "revenue": zod.number(),
+  "ticketTypes": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "price": zod.number(),
+  "capacity": zod.int(),
+  "sold": zod.int(),
+  "reserved": zod.int(),
+  "available": zod.int(),
+  "revenue": zod.number()
+})),
+  "daily": zod.array(zod.object({
+  "date": zod.iso.date(),
+  "tickets": zod.int(),
+  "revenue": zod.number()
+}))
+})
+

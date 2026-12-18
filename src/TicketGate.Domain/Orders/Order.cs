@@ -52,8 +52,17 @@ public sealed class Order
 
     public DateTimeOffset? ChargeExpiresAt { get; private set; }
 
+    /// <summary>When the Gateway issued its Charge, by the platform's clock.</summary>
+    public DateTimeOffset? ChargeIssuedAt { get; private set; }
+
     /// <summary>When its Pix was paid, once it is <see cref="OrderStatus.Paid"/>.</summary>
     public DateTimeOffset? PaidAt { get; private set; }
+
+    /// <summary>
+    /// When the platform recorded that it stopped awaiting payment (paid, expired or given up), by its own clock. The
+    /// transition in the database sets it, with the status.
+    /// </summary>
+    public DateTimeOffset? EndedAt { get; private set; }
 
     public IReadOnlyList<OrderItem> Items => _items;
 
@@ -146,11 +155,16 @@ public sealed class Order
     /// <summary>Awaiting payment past its expiry, the Order is expired even before anything records it.</summary>
     public bool IsExpiredAt(DateTimeOffset now) => now >= ExpiresAt;
 
+    /// <summary>How the Order reads at <paramref name="now"/>: awaiting payment past its Reservation, it is Expired.</summary>
+    public OrderStatus StatusAt(DateTimeOffset now) =>
+        Status == OrderStatus.AwaitingPayment && IsExpiredAt(now) ? OrderStatus.Expired : Status;
+
     /// <summary>
     /// Keeps the Charge the Gateway issued for this Order (one per Order; it is never issued again). The Reservation
     /// ends <paramref name="reservationMargin"/> after the Charge, by the Gateway's own account of when that is.
     /// </summary>
-    public void AttachCharge(string pixCopiaECola, DateTimeOffset expiresAt, TimeSpan reservationMargin)
+    public void AttachCharge(
+        string pixCopiaECola, DateTimeOffset expiresAt, TimeSpan reservationMargin, DateTimeOffset issuedAt)
     {
         if (string.IsNullOrWhiteSpace(pixCopiaECola))
         {
@@ -158,6 +172,7 @@ public sealed class Order
         }
 
         PixCopiaECola = pixCopiaECola;
+        ChargeIssuedAt = issuedAt;
         ChargeExpiresAt = expiresAt;
         ExpiresAt = expiresAt + reservationMargin;
     }

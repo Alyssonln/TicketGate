@@ -46,9 +46,10 @@ public interface IOrderRepository
 
     /// <summary>
     /// Awaiting payment → Paid, if it is still awaiting payment and its Reservation had not ended at
-    /// <paramref name="paidAt"/>. False when it had (expired, given up): another transition got there first.
+    /// <paramref name="paidAt"/>; <paramref name="now"/> is when the platform records it. False when it had (expired,
+    /// given up): another transition got there first.
     /// </summary>
-    Task<bool> MarkPaidAsync(Guid orderId, DateTimeOffset paidAt, CancellationToken cancellationToken);
+    Task<bool> MarkPaidAsync(Guid orderId, DateTimeOffset paidAt, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The Order if it is this Buyer's; another Buyer's is as good as missing.</summary>
     Task<Order?> FindForBuyerAsync(Guid orderId, Guid buyerId, CancellationToken cancellationToken);

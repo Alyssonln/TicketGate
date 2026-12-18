@@ -42,6 +42,9 @@ export function AdminEventsPage() {
                   <th className="px-4 py-2 font-medium">Local</th>
                   <th className="px-4 py-2 font-medium">Início (no local)</th>
                   <th className="px-4 py-2 font-medium">Situação</th>
+                  <th className="px-4 py-2 font-medium">
+                    <span className="sr-only">Ações</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -58,6 +61,17 @@ export function AdminEventsPage() {
                       {`${formatEventDate(event.startsAt, event.timeZone)}, ${formatEventTime(event.startsAt, event.timeZone)}`}
                     </td>
                     <td className="px-4 py-2">{statusLabels[event.status]}</td>
+                    <td className="px-4 py-2 text-right">
+                      {event.status === 'Published' && (
+                        <Link
+                          to={`/admin/eventos/${event.id}/vendas`}
+                          aria-label={`Vendas de ${event.name}`}
+                          className="underline"
+                        >
+                          Vendas
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

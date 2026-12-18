@@ -71,6 +71,7 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
             .ExecuteUpdateAsync(
                 update => update
                     .SetProperty(o => o.PixCopiaECola, order.PixCopiaECola)
+                    .SetProperty(o => o.ChargeIssuedAt, order.ChargeIssuedAt)
                     .SetProperty(o => o.ChargeExpiresAt, order.ChargeExpiresAt)
                     .SetProperty(o => o.ExpiresAt, order.ExpiresAt),
                 cancellationToken);
@@ -79,11 +80,15 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
     public Task<Order?> FindAsync(Guid orderId, CancellationToken cancellationToken) =>
         Orders().SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
-    public async Task<bool> MarkPaidAsync(Guid orderId, DateTimeOffset paidAt, CancellationToken cancellationToken) =>
+    public async Task<bool> MarkPaidAsync(
+        Guid orderId, DateTimeOffset paidAt, DateTimeOffset now, CancellationToken cancellationToken) =>
         await db.Orders
             .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment && o.ExpiresAt > paidAt)
             .ExecuteUpdateAsync(
-                update => update.SetProperty(o => o.Status, OrderStatus.Paid).SetProperty(o => o.PaidAt, paidAt),
+                update => update
+                    .SetProperty(o => o.Status, OrderStatus.Paid)
+                    .SetProperty(o => o.PaidAt, paidAt)
+                    .SetProperty(o => o.EndedAt, now),
                 cancellationToken) == 1;
 
     public Task<Order?> FindForBuyerAsync(Guid orderId, Guid buyerId, CancellationToken cancellationToken) =>
@@ -116,10 +121,10 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
             .ToListAsync(cancellationToken);
 
     public Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        EndAsync(orderId, OrderStatus.Cancelled, o => o.ExpiresAt > now, cancellationToken);
+        EndAsync(orderId, OrderStatus.Cancelled, o => o.ExpiresAt > now, now, cancellationToken);
 
     public Task<bool> ExpireAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        EndAsync(orderId, OrderStatus.Expired, o => o.ExpiresAt <= now, cancellationToken);
+        EndAsync(orderId, OrderStatus.Expired, o => o.ExpiresAt <= now, now, cancellationToken);
 
     /// <summary>
     /// Ends an Order awaiting payment and gives its stock back, in one transaction. The status change is the
@@ -129,18 +134,19 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         Guid orderId,
         OrderStatus to,
         System.Linq.Expressions.Expression<Func<Order, bool>> when,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         // Inside the caller's transaction (a late Pix expiring its Order), it is part of that one.
         if (db.Database.CurrentTransaction is not null)
         {
-            return EndInTransactionAsync(orderId, to, when, cancellationToken);
+            return EndInTransactionAsync(orderId, to, when, now, cancellationToken);
         }
 
         return db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var ended = await EndInTransactionAsync(orderId, to, when, cancellationToken);
+            var ended = await EndInTransactionAsync(orderId, to, when, now, cancellationToken);
             if (ended)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -158,12 +164,14 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         Guid orderId,
         OrderStatus to,
         System.Linq.Expressions.Expression<Func<Order, bool>> when,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var ended = await db.Orders
             .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment)
             .Where(when)
-            .ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, to), cancellationToken);
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(o => o.Status, to).SetProperty(o => o.EndedAt, now), cancellationToken);
         if (ended == 0)
         {
             return false;

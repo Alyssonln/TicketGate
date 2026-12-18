@@ -1,5 +1,7 @@
 export * from './account/account';
 export * from './admin-events/admin-events';
+export * from './admin-orders/admin-orders';
+export * from './admin-tickets/admin-tickets';
 export * from './antiforgery/antiforgery';
 export * from './events/events';
 export * from './health/health';

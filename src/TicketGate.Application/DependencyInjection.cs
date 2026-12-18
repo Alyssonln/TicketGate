@@ -32,6 +32,10 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<ListAllEventsQuery, IReadOnlyList<AdminEventListItem>>, ListAllEventsHandler>();
         services.AddScoped<IQueryHandler<GetAdminEventDetailsQuery, AdminEventDetails?>, GetAdminEventDetailsHandler>();
         services.AddScoped<IQueryHandler<GetEventHistoryQuery, IReadOnlyList<AuditEntryView>?>, GetEventHistoryHandler>();
+        services.AddScoped<IQueryHandler<GetEventSalesQuery, EventSales?>, GetEventSalesHandler>();
+        services.AddScoped<IQueryHandler<ListAdminOrdersQuery, IReadOnlyList<AdminOrderListItem>>, ListAdminOrdersHandler>();
+        services.AddScoped<IQueryHandler<GetAdminOrderQuery, AdminOrderDetails?>, GetAdminOrderHandler>();
+        services.AddScoped<IQueryHandler<SearchAdminTicketsQuery, IReadOnlyList<AdminTicketView>>, SearchAdminTicketsHandler>();
         services.AddScoped<ICommandHandler<CreateEventDraftCommand, Result<Guid>>, CreateEventDraftHandler>();
         services.AddScoped<ICommandHandler<EditEventDetailsCommand, Result>, EditEventDetailsHandler>();
         services.AddScoped<ICommandHandler<SetEventCoverCommand, Result>, SetEventCoverHandler>();

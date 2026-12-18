@@ -1211,6 +1211,271 @@
         }
       }
     },
+    "/api/admin/events/{id}/sales": {
+      "get": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the\nTickets paid each day at the venue.",
+        "operationId": "GetAdminEventSales",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventSales"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/orders": {
+      "get": {
+        "tags": [
+          "AdminOrders"
+        ],
+        "summary": "The newest Orders (at most 100), narrowed by Event, by status as the Order reads now (one past its Reservation\nis Expired) and by part of the code, ignoring case.",
+        "operationId": "ListAdminOrders",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/OrderStatus"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOrderListItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The status is not one an Order has.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/orders/{id}": {
+      "get": {
+        "tags": [
+          "AdminOrders"
+        ],
+        "summary": "Any Buyer's Order, with its timeline: placed, Charge issued, each Pix heard of (repeats ignored included),\npaid / expired / given up, Tickets issued, Devoluções and the Administrators' actions, oldest first.",
+        "operationId": "GetAdminOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no Order with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/tickets": {
+      "get": {
+        "tags": [
+          "AdminTickets"
+        ],
+        "summary": "The Tickets of the Order with this code, or, when search has an @, of the Buyer with this\ne-mail; both ignore case. The Holder's CPF comes masked.",
+        "operationId": "SearchAdminTickets",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminTicketView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The search is blank.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/register": {
       "post": {
         "tags": [
@@ -1594,6 +1859,145 @@
           }
         }
       },
+      "AdminOrderDetails": {
+        "required": [
+          "id",
+          "code",
+          "status",
+          "eventId",
+          "eventName",
+          "buyerName",
+          "buyerEmail",
+          "items",
+          "total",
+          "createdAt",
+          "expiresAt",
+          "timeline"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "buyerEmail": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminOrderItem"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            }
+          }
+        }
+      },
+      "AdminOrderItem": {
+        "required": [
+          "ticketTypeName",
+          "unitPrice",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "ticketTypeName": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AdminOrderListItem": {
+        "required": [
+          "id",
+          "code",
+          "status",
+          "eventId",
+          "eventName",
+          "buyerName",
+          "buyerEmail",
+          "tickets",
+          "total",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "buyerEmail": {
+            "type": "string"
+          },
+          "tickets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AdminTicketType": {
         "required": [
           "id",
@@ -1622,6 +2026,69 @@
           "available": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "AdminTicketView": {
+        "required": [
+          "id",
+          "orderId",
+          "orderCode",
+          "eventName",
+          "ticketTypeName",
+          "status",
+          "buyerName",
+          "buyerEmail",
+          "holderName",
+          "holderCpf",
+          "checkedInAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderCode": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "ticketTypeName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "buyerEmail": {
+            "type": "string"
+          },
+          "holderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holderCpf": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkedInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -1680,6 +2147,28 @@
           }
         },
         "description": "The id of the Event just created."
+      },
+      "DailySales": {
+        "required": [
+          "date",
+          "tickets",
+          "revenue"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "tickets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "EventCategory": {
         "enum": [
@@ -1868,6 +2357,60 @@
           }
         },
         "description": "The Administrator's Event form. Dates and times are typed as the venue's clock shows them, without an offset\n(e.g. `2027-03-20T21:00:00`); string EventFormRequest.TimeZone (an IANA zone of Brazil) turns them into instants."
+      },
+      "EventSales": {
+        "required": [
+          "eventId",
+          "eventName",
+          "timeZone",
+          "sold",
+          "reserved",
+          "available",
+          "revenue",
+          "ticketTypes",
+          "daily"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "sold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "ticketTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketTypeSales"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailySales"
+            }
+          }
+        }
       },
       "EventStatus": {
         "enum": [
@@ -2385,6 +2928,52 @@
         },
         "description": "A Ticket Type in the form."
       },
+      "TicketTypeSales": {
+        "required": [
+          "id",
+          "name",
+          "price",
+          "capacity",
+          "sold",
+          "reserved",
+          "available",
+          "revenue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "TicketView": {
         "required": [
           "id",
@@ -2468,6 +3057,51 @@
           }
         }
       },
+      "TimelineEntry": {
+        "required": [
+          "at",
+          "kind",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimelineKind"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimelineKind": {
+        "enum": [
+          "OrderPlaced",
+          "ChargeIssued",
+          "PixReceived",
+          "PixReconciled",
+          "Paid",
+          "TicketsIssued",
+          "DuplicatePixIgnored",
+          "Expired",
+          "Cancelled",
+          "RefundRequested",
+          "RefundCompleted",
+          "AdminAction"
+        ]
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -2533,6 +3167,12 @@
     },
     {
       "name": "AdminEvents"
+    },
+    {
+      "name": "AdminOrders"
+    },
+    {
+      "name": "AdminTickets"
     },
     {
       "name": "Account"

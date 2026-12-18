@@ -20,6 +20,7 @@ import type {
   AuditEntryView,
   CreatedEventResponse,
   EventFormRequest,
+  EventSales,
   UploadAdminEventCoverBody
 } from '../model';
 
@@ -27,10 +28,11 @@ import {
   getCreateAdminEventResponseMock,
   getGetAdminEventHistoryResponseMock,
   getGetAdminEventResponseMock,
+  getGetAdminEventSalesResponseMock,
   getListAdminEventsResponseMock
 } from './admin-events.faker';
 
-export { getListAdminEventsResponseMock, getCreateAdminEventResponseMock, getGetAdminEventResponseMock, getGetAdminEventHistoryResponseMock } from './admin-events.faker';
+export { getListAdminEventsResponseMock, getCreateAdminEventResponseMock, getGetAdminEventResponseMock, getGetAdminEventHistoryResponseMock, getGetAdminEventSalesResponseMock } from './admin-events.faker';
 
 
 export const getListAdminEventsMockHandler = (overrideResponse?: AdminEventListItem[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AdminEventListItem[]> | AdminEventListItem[]), options?: RequestHandlerOptions) => {
@@ -110,6 +112,18 @@ export const getGetAdminEventHistoryMockHandler = (overrideResponse?: AuditEntry
       })
   }, options)
 }
+
+export const getGetAdminEventSalesMockHandler = (overrideResponse?: EventSales | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<EventSales> | EventSales), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/admin/events/:id/sales', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAdminEventSalesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getAdminEventsMock = () => [
   getListAdminEventsMockHandler(),
   getCreateAdminEventMockHandler(),
@@ -117,5 +131,6 @@ export const getAdminEventsMock = () => [
   getUpdateAdminEventMockHandler(),
   getUploadAdminEventCoverMockHandler(),
   getPublishAdminEventMockHandler(),
-  getGetAdminEventHistoryMockHandler()
+  getGetAdminEventHistoryMockHandler(),
+  getGetAdminEventSalesMockHandler()
 ]

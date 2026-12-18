@@ -186,7 +186,7 @@ public sealed partial class PlaceOrderHandler(
             var charge = await pixGateway.CreateChargeAsync(
                 new PixChargeRequest(order.ChargeTxid, order.Total.Amount, options.Value.ChargeLifetime, $"Pedido {order.Code}"),
                 cancellationToken);
-            order.AttachCharge(charge.PixCopiaECola, charge.ExpiresAt, options.Value.ReservationMargin);
+            order.AttachCharge(charge.PixCopiaECola, charge.ExpiresAt, options.Value.ReservationMargin, now);
             await orders.SaveChargeAsync(order, cancellationToken);
         }
         catch (PixGatewayUnavailableException exception)

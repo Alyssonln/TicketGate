@@ -54,7 +54,7 @@ public sealed partial class OverdueOrderSettlement(
         var paidPix = charge is { Status: PixChargeStatus.Completed } ? charge.Payments : [];
         foreach (var pix in paidPix)
         {
-            switch (await payments.ApplyAsync(pix, cancellationToken))
+            switch (await payments.ApplyAsync(pix, PixSource.Reconciliation, cancellationToken))
             {
                 case PixOutcome.Paid:
                     LogReconciled(logger, order.Code, pix.EndToEndId);

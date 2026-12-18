@@ -16,4 +16,16 @@ internal sealed class AuditLog(TicketGateDbContext db) : IAuditLog
             .OrderBy(e => e.At)
             .ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AuditEntry>> ListForAsync(
+        IReadOnlyCollection<Guid> subjectIds, CancellationToken cancellationToken)
+    {
+        var ids = subjectIds.ToList();
+        return await db.AuditEntries
+            .AsNoTracking()
+            .Where(e => ids.Contains(e.SubjectId))
+            .OrderBy(e => e.At)
+            .ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
+    }
 }

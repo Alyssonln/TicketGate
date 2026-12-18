@@ -102,9 +102,10 @@ public sealed partial class OrderTests
         var order = Place(AnEvent.Build(), (null, 1));
 
         // The Gateway's own clock says when the Charge ends; the Reservation follows it, not the request time.
-        order.AttachCharge("00020101021226...6304ABCD", Now.AddMinutes(15).AddSeconds(3), TimeSpan.FromMinutes(2));
+        order.AttachCharge("00020101021226...6304ABCD", Now.AddMinutes(15).AddSeconds(3), TimeSpan.FromMinutes(2), Now.AddSeconds(1));
 
         order.PixCopiaECola.ShouldBe("00020101021226...6304ABCD");
+        order.ChargeIssuedAt.ShouldBe(Now.AddSeconds(1));
         order.ChargeExpiresAt.ShouldBe(Now.AddMinutes(15).AddSeconds(3));
         order.ExpiresAt.ShouldBe(Now.AddMinutes(17).AddSeconds(3));
     }

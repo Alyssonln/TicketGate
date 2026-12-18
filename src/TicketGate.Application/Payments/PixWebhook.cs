@@ -7,6 +7,16 @@ namespace TicketGate.Application.Payments;
 /// <param name="PaidAt">When it was paid, by the provider's clock (UTC).</param>
 public sealed record PixPayment(string EndToEndId, string Txid, decimal Amount, DateTimeOffset PaidAt);
 
+/// <summary>
+/// How the platform heard of a Pix: the provider's webhook, or asking for a Charge whose webhook was lost
+/// (reconciliation, before its Order expires).
+/// </summary>
+public enum PixSource
+{
+    Webhook,
+    Reconciliation,
+}
+
 /// <summary>The provider gave back (DEVOLVIDO) the Devolução <see cref="RefundId"/> of the Pix <see cref="EndToEndId"/>.</summary>
 public sealed record PixRefundNotice(string EndToEndId, string RefundId, DateTimeOffset CompletedAt);
 
@@ -45,6 +55,9 @@ public interface IPixWebhookReader
 /// </summary>
 public interface IPixNotificationLog
 {
-    /// <summary>Records the Pix; false if its end-to-end id had already been recorded.</summary>
-    Task<bool> RecordAsync(PixPayment pix, DateTimeOffset receivedAt, CancellationToken cancellationToken);
+    /// <summary>
+    /// Records the Pix, heard of through <paramref name="source"/>; false if its end-to-end id had already been
+    /// recorded, in which case the repeat itself is recorded (the Order's timeline shows it was ignored).
+    /// </summary>
+    Task<bool> RecordAsync(PixPayment pix, DateTimeOffset receivedAt, PixSource source, CancellationToken cancellationToken);
 }

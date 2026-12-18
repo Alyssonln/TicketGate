@@ -18,6 +18,7 @@ public sealed class AdminEventsController(
     IQueryHandler<ListAllEventsQuery, IReadOnlyList<AdminEventListItem>> listAllEvents,
     IQueryHandler<GetAdminEventDetailsQuery, AdminEventDetails?> getEvent,
     IQueryHandler<GetEventHistoryQuery, IReadOnlyList<AuditEntryView>?> getHistory,
+    IQueryHandler<GetEventSalesQuery, EventSales?> getSales,
     ICommandHandler<CreateEventDraftCommand, Result<Guid>> createEvent,
     ICommandHandler<EditEventDetailsCommand, Result> editEvent,
     ICommandHandler<SetEventCoverCommand, Result> setCover,
@@ -127,6 +128,20 @@ public sealed class AdminEventsController(
     {
         var history = await getHistory.HandleAsync(new GetEventHistoryQuery(id), cancellationToken);
         return history is null ? EventNotFound() : Ok(history);
+    }
+
+    /// <summary>
+    /// The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+    /// Tickets paid each day at the venue.
+    /// </summary>
+    /// <response code="404">There is no Event with this id.</response>
+    [HttpGet("{id:guid}/sales", Name = "GetAdminEventSales")]
+    [ProducesResponseType<EventSales>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<EventSales>> Sales(Guid id, CancellationToken cancellationToken)
+    {
+        var sales = await getSales.HandleAsync(new GetEventSalesQuery(id), cancellationToken);
+        return sales is null ? EventNotFound() : sales;
     }
 
     private ObjectResult EventNotFound() =>

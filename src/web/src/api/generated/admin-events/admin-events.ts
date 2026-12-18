@@ -29,6 +29,7 @@ import type {
   AuditEntryView,
   CreatedEventResponse,
   EventFormRequest,
+  EventSales,
   ProblemDetails,
   UploadAdminEventCoverBody,
   ValidationProblemDetails
@@ -881,6 +882,149 @@ export function useGetAdminEventHistory<TData = Awaited<ReturnType<typeof getAdm
   const queryOptions = getGetAdminEventHistoryQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventHistory>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getAdminEventSalesResponse200 = {
+  data: EventSales
+  status: 200
+}
+
+export type getAdminEventSalesResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type getAdminEventSalesResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type getAdminEventSalesResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type getAdminEventSalesResponseSuccess = (getAdminEventSalesResponse200) & {
+  headers: Headers;
+};
+export type getAdminEventSalesResponseError = (getAdminEventSalesResponse401 | getAdminEventSalesResponse403 | getAdminEventSalesResponse404) & {
+  headers: Headers;
+};
+
+export type getAdminEventSalesResponse = (getAdminEventSalesResponseSuccess | getAdminEventSalesResponseError)
+
+export const getGetAdminEventSalesUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}/sales`
+}
+
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export const getAdminEventSales = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAdminEventSalesResponse> => {
+
+  return apiFetch<getAdminEventSalesResponse>(getGetAdminEventSalesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminEventSalesQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/admin/events/${id}/sales`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAdminEventSales>>, ProblemDetails>;
+    }
+
+
+export const getGetAdminEventSalesQueryOptions = <TData = Awaited<ReturnType<typeof getAdminEventSales>>, TError = ProblemDetails>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminEventSalesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminEventSales>>> = ({ signal }) => getAdminEventSales(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> }
+}
+
+export type GetAdminEventSalesQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminEventSales>>>
+export type GetAdminEventSalesQueryError = ProblemDetails
+
+
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export function useGetAdminEventSales<TData = Awaited<ReturnType<typeof getAdminEventSales>>, TError = ProblemDetails>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEventSales>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEventSales>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> }
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export function useGetAdminEventSales<TData = Awaited<ReturnType<typeof getAdminEventSales>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminEventSales>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminEventSales>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> }
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export function useGetAdminEventSales<TData = Awaited<ReturnType<typeof getAdminEventSales>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> }
+/**
+ * @summary The Event's dashboard: sold, reserved now and available, per Ticket Type and in total, the revenue, and the
+Tickets paid each day at the venue.
+ */
+export function useGetAdminEventSales<TData = Awaited<ReturnType<typeof getAdminEventSales>>, TError = ProblemDetails>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminEventSales>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> } {
+
+  const queryOptions = getGetAdminEventSalesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAdminEventSales>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
