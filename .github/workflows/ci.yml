@@ -35,8 +35,9 @@ jobs:
 
       # The end-to-end tests run the AppHost (Aspire.Hosting.Testing), whose projects serve HTTPS with the
       # development certificate: create it and trust it for OpenSSL (the directory SSL_CERT_DIR names below).
+      # On Linux it exits with 4 when only some clients trust it (OpenSSL does; browsers' stores are not set up).
       - name: Development certificate
-        run: dotnet dev-certs https --trust
+        run: dotnet dev-certs https --trust || [ $? -eq 4 ]
 
       # Integration tests start PostgreSQL with Testcontainers (Docker is available on the runner).
       # Ryuk (Testcontainers' cleanup container) is pulled from Docker Hub, which rate-limits shared
