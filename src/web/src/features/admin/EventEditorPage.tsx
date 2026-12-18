@@ -9,6 +9,7 @@ import {
   useCreateAdminEvent,
   useGetAdminEvent,
   usePublishAdminEvent,
+  useUnpublishAdminEvent,
   useUpdateAdminEvent,
   useUploadAdminEventCover,
 } from '../../api/generated/admin-events/admin-events';
@@ -120,13 +121,36 @@ function joinAnd(parts: string[]): string {
 
 function PublishPanel({ event }: { event: AdminEventDetails }) {
   const publish = usePublishAdminEvent();
+  const unpublish = useUnpublishAdminEvent();
   const refresh = useRefreshEvent(event.id);
   const [refusal, setRefusal] = useState<string | null>(null);
 
   if (event.status === 'Published') {
+    const takeOff = async () => {
+      setRefusal(null);
+      const response = await unpublish.mutateAsync({ id: event.id });
+      if (response.status === 204) {
+        await refresh();
+        return;
+      }
+      setRefusal(problemTitle(response.data) ?? 'Não foi possível despublicar agora. Tente de novo.');
+    };
+
     return (
       <Panel title="Publicação">
-        <p className="text-sm text-muted-foreground">O evento está no catálogo.</p>
+        <p className="text-sm text-muted-foreground">
+          O evento está no catálogo. Só dá para despublicar enquanto ninguém tiver feito pedidos.
+        </p>
+        {refusal && <ErrorBox>{refusal}</ErrorBox>}
+        <Button
+          size="sm"
+          variant="outline"
+          className={cn(adminButton, 'mt-3')}
+          onClick={() => void takeOff()}
+          disabled={unpublish.isPending}
+        >
+          Despublicar
+        </Button>
       </Panel>
     );
   }

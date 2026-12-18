@@ -22,7 +22,8 @@ public sealed class AdminEventsController(
     ICommandHandler<CreateEventDraftCommand, Result<Guid>> createEvent,
     ICommandHandler<EditEventDetailsCommand, Result> editEvent,
     ICommandHandler<SetEventCoverCommand, Result> setCover,
-    ICommandHandler<PublishEventDraftCommand, Result> publishEvent) : ControllerBase
+    ICommandHandler<PublishEventDraftCommand, Result> publishEvent,
+    ICommandHandler<UnpublishEventToDraftCommand, Result> unpublishEvent) : ControllerBase
 {
     /// <summary>A little over the 2 MB a cover may have, for the multipart envelope.</summary>
     private const long MaxCoverRequestBytes = ImageFormats.MaxCoverBytes + (64 * 1024);
@@ -61,13 +62,20 @@ public sealed class AdminEventsController(
 
     /// <summary>
     /// Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
-    /// (no id) added, missing ones removed.
+    /// (no id) added, missing ones removed. With sales under way, what Buyers bought holds: a new price is for new
+    /// Orders only, and a capacity moves without dropping below what is sold or reserved.
     /// </summary>
+    /// <response code="400">The form breaks a rule, the capacity below what is taken included: the field at fault is named.</response>
     /// <response code="404">There is no Event with this id.</response>
+    /// <response code="409">
+    /// An Order was paid, so date, time, time zone and venue stay (EventScheduleLocked); or a Ticket Type with Orders
+    /// would be removed (TicketTypeHasOrders).
+    /// </response>
     [HttpPut("{id:guid}", Name = "UpdateAdminEvent")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     public async Task<IActionResult> Update(Guid id, EventFormRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -117,6 +125,21 @@ public sealed class AdminEventsController(
     {
         var published = await publishEvent.HandleAsync(new PublishEventDraftCommand(id), cancellationToken);
         return published.IsSuccess ? NoContent() : this.ToProblem(published.Failure!);
+    }
+
+    /// <summary>
+    /// Takes the Event off the catalog (a draft again), only while nobody has ordered from it. A draft stays as it is.
+    /// </summary>
+    /// <response code="404">There is no Event with this id.</response>
+    /// <response code="409">Someone has ordered from it (EventHasOrders), whatever became of the Order.</response>
+    [HttpPost("{id:guid}/unpublish", Name = "UnpublishAdminEvent")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> Unpublish(Guid id, CancellationToken cancellationToken)
+    {
+        var unpublished = await unpublishEvent.HandleAsync(new UnpublishEventToDraftCommand(id), cancellationToken);
+        return unpublished.IsSuccess ? NoContent() : this.ToProblem(unpublished.Failure!);
     }
 
     /// <summary>The audit trail of the Event: who did what, and when, oldest first.</summary>

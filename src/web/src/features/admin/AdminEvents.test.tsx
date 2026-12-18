@@ -212,4 +212,40 @@ describe('the admin event editor', () => {
     expect(await screen.findByText('A imagem de capa pode ter no máximo 2 MB.')).toBeInTheDocument();
     expect(api.sent).toEqual([]);
   });
+
+  it('unpublishes an event nobody ordered from, and says why when someone has', async () => {
+    serveSession(anAdmin());
+    const api = serveAdminEvent(
+      aDraft({ status: 'Published', coverImageId: 'c1', missingForPublication: [] }),
+    );
+    let ordered = true;
+    server.use(
+      http.post(`*/api/admin/events/${eventId}/unpublish`, () => {
+        if (ordered) {
+          return HttpResponse.json(
+            {
+              status: 409,
+              title: 'O evento já tem pedidos e não pode ser despublicado.',
+              code: 'EventHasOrders',
+            },
+            { status: 409 },
+          );
+        }
+        api.event = { ...(api.event ?? aDraft()), status: 'Draft' };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithProviders(<App />, { route: `/admin/eventos/${eventId}` });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Despublicar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'O evento já tem pedidos e não pode ser despublicado.',
+    );
+
+    ordered = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Despublicar' }));
+
+    expect(await screen.findByRole('button', { name: 'Publicar' })).toBeInTheDocument();
+  });
 });

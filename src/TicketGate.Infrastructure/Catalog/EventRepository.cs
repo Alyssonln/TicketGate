@@ -85,6 +85,33 @@ internal sealed class EventRepository(TicketGateDbContext db) : IEventRepository
 
     public void Add(Event newEvent) => db.Events.Add(newEvent);
 
+    public async Task<int?> SetTicketTypeCapacityAsync(Guid ticketTypeId, int capacity, CancellationToken cancellationToken)
+    {
+        // Both columns move by (capacity - Capacity) as the row stands when the UPDATE runs, under its row lock: an
+        // Order taking units just before or after is counted, never overwritten (ADR 0002).
+        var set = await db.Set<TicketType>()
+            .Where(t => t.Id == ticketTypeId && t.Available + (capacity - t.Capacity) >= 0)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(t => t.Available, t => t.Available + (capacity - t.Capacity))
+                    .SetProperty(t => t.Capacity, capacity),
+                cancellationToken);
+        if (set == 1)
+        {
+            return null;
+        }
+
+        return await db.Set<TicketType>()
+            .Where(t => t.Id == ticketTypeId)
+            .Select(t => t.Capacity - t.Available)
+            .SingleAsync(cancellationToken);
+    }
+
+    public async Task<bool> UnpublishAsync(Guid eventId, CancellationToken cancellationToken) =>
+        await db.Events
+            .Where(e => e.Id == eventId && e.Status == EventStatus.Published && !db.Orders.Any(o => o.EventId == eventId))
+            .ExecuteUpdateAsync(update => update.SetProperty(e => e.Status, EventStatus.Draft), cancellationToken) == 1;
+
     /// <summary>Makes user input match literally in LIKE: '%' and '_' are not wildcards there.</summary>
     private static string EscapeLike(string value) =>
         value.Replace(LikeEscape, LikeEscape + LikeEscape, StringComparison.Ordinal)

@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<EditEventDetailsCommand, Result>, EditEventDetailsHandler>();
         services.AddScoped<ICommandHandler<SetEventCoverCommand, Result>, SetEventCoverHandler>();
         services.AddScoped<ICommandHandler<PublishEventDraftCommand, Result>, PublishEventDraftHandler>();
+        services.AddScoped<ICommandHandler<UnpublishEventToDraftCommand, Result>, UnpublishEventToDraftHandler>();
 
         services.AddScoped<IQueryHandler<GetImageQuery, StoredImage?>, GetImageHandler>();
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TicketGate.Domain;
 using TicketGate.Domain.Events;
@@ -54,5 +55,10 @@ internal sealed class TicketTypeConfiguration : IEntityTypeConfiguration<TicketT
         builder.Property(t => t.Price)
             .HasConversion(price => price.Amount, amount => Money.Brl(amount))
             .HasPrecision(10, 2);
+
+        // Written when the Ticket Type is created, then only by conditional UPDATEs (Orders taking and giving back
+        // units, the capacity moving by a delta): saving a loaded Event never writes back what it read (ADR 0002).
+        builder.Property(t => t.Capacity).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        builder.Property(t => t.Available).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
     }
 }

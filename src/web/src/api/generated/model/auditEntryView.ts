@@ -10,4 +10,6 @@ export interface AuditEntryView {
   action: string;
   actorId: string;
   actorName: string;
+  /** @nullable */
+  detail: string | null;
 }

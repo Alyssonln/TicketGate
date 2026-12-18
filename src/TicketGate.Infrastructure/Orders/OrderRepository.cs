@@ -110,6 +110,17 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
                     || t.Status == TicketStatus.CancellationRequested),
             cancellationToken);
 
+    public Task<bool> HasPaidOrdersAsync(Guid eventId, CancellationToken cancellationToken) =>
+        db.Orders.AnyAsync(o => o.EventId == eventId && o.Status == OrderStatus.Paid, cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> ListOrderedTicketTypesAsync(Guid eventId, CancellationToken cancellationToken) =>
+        (await db.Orders
+            .Where(o => o.EventId == eventId)
+            .SelectMany(o => o.Items)
+            .Select(i => i.TicketTypeId)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
     public async Task<IReadOnlyList<Order>> ListOverdueAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken) =>
         await Overdue(now).Take(limit)
             .ToListAsync(cancellationToken);

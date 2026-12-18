@@ -80,8 +80,8 @@ public sealed class GetAdminEventDetailsHandler(IEventRepository events) : IQuer
     }
 }
 
-/// <summary>One line of an audit trail: when, what, and who (by name, as the panel shows it).</summary>
-public sealed record AuditEntryView(DateTimeOffset At, string Action, Guid ActorId, string ActorName);
+/// <summary>One line of an audit trail: when, what (and its detail, e.g. what an edit changed), and who (by name).</summary>
+public sealed record AuditEntryView(DateTimeOffset At, string Action, Guid ActorId, string ActorName, string? Detail);
 
 public sealed record GetEventHistoryQuery(Guid EventId);
 
@@ -106,6 +106,6 @@ public sealed class GetEventHistoryHandler(IEventRepository events, IAuditLog au
             names[actorId] = (await accounts.FindAsync(actorId, cancellationToken))?.Name ?? "Conta removida";
         }
 
-        return [.. entries.Select(e => new AuditEntryView(e.At, e.Action, e.ActorId, names[e.ActorId]))];
+        return [.. entries.Select(e => new AuditEntryView(e.At, e.Action, e.ActorId, names[e.ActorId], e.Detail))];
     }
 }

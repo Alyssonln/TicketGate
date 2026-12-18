@@ -7,7 +7,7 @@ namespace TicketGate.Api.IntegrationTests.Admin;
 /// <summary>Only an Administrator creates, edits, uploads covers for or publishes Events.</summary>
 public sealed class AdminEventAuthorizationTests(PostgresApi fixture) : PostgresApiTest(fixture)
 {
-    public static TheoryData<string> Actions => ["create", "read", "history", "update", "cover", "publish"];
+    public static TheoryData<string> Actions => ["create", "read", "history", "update", "cover", "publish", "unpublish"];
 
     [Theory]
     [MemberData(nameof(Actions))]
@@ -46,6 +46,7 @@ public sealed class AdminEventAuthorizationTests(PostgresApi fixture) : Postgres
         "update" => browser.PutAsync($"/api/admin/events/{eventId}", AdminArrangement.ValidForm()),
         "cover" => AdminArrangement.UploadCoverAsync(browser, eventId, AdminArrangement.Png()),
         "publish" => browser.PostAsync($"/api/admin/events/{eventId}/publish"),
+        "unpublish" => browser.PostAsync($"/api/admin/events/{eventId}/unpublish"),
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 }

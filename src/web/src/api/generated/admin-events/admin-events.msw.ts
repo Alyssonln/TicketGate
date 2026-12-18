@@ -101,6 +101,16 @@ export const getPublishAdminEventMockHandler = (overrideResponse?: void | ((info
   }, options)
 }
 
+export const getUnpublishAdminEventMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/admin/events/:id/unpublish', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getGetAdminEventHistoryMockHandler = (overrideResponse?: AuditEntryView[] | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AuditEntryView[]> | AuditEntryView[]), options?: RequestHandlerOptions) => {
   return http.get<{ id: string }>('*/api/admin/events/:id/history', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
 
@@ -131,6 +141,7 @@ export const getAdminEventsMock = () => [
   getUpdateAdminEventMockHandler(),
   getUploadAdminEventCoverMockHandler(),
   getPublishAdminEventMockHandler(),
+  getUnpublishAdminEventMockHandler(),
   getGetAdminEventHistoryMockHandler(),
   getGetAdminEventSalesMockHandler()
 ]

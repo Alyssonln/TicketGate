@@ -15,6 +15,7 @@ public static class AuditActions
     public const string EventUpdated = nameof(EventUpdated);
     public const string EventCoverChanged = nameof(EventCoverChanged);
     public const string EventPublished = nameof(EventPublished);
+    public const string EventUnpublished = nameof(EventUnpublished);
     public const string CancellationApproved = nameof(CancellationApproved);
     public const string CancellationRefused = nameof(CancellationRefused);
     public const string TicketCancelled = nameof(TicketCancelled);

@@ -18,6 +18,18 @@ public interface IEventRepository
     /// <summary>The Event with this id, drafts included, with its Ticket Types; changes to it are saved by the unit of work.</summary>
     Task<Event?> FindAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Sets a Ticket Type's capacity, moving the units available by the same amount, as one conditional UPDATE
+    /// computed from what the database holds (an Order taking units at the same moment is never lost); refused when
+    /// it would leave fewer units than are sold or reserved. Null when set; otherwise how many are taken.
+    /// </summary>
+    Task<int?> SetTicketTypeCapacityAsync(Guid ticketTypeId, int capacity, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Published → Draft, if nobody has ordered from the Event (a conditional UPDATE); false when someone has.
+    /// </summary>
+    Task<bool> UnpublishAsync(Guid eventId, CancellationToken cancellationToken);
+
     /// <summary>Saves a new Event with the unit of work.</summary>
     void Add(Event newEvent);
 }

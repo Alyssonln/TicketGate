@@ -113,7 +113,8 @@ export const GetAdminEventResponse = zod.object({
 
 /**
  * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
-(no id) added, missing ones removed.
+(no id) added, missing ones removed. With sales under way, what Buyers bought holds: a new price is for new
+Orders only, and a capacity moves without dropping below what is sold or reserved.
  */
 export const UpdateAdminEventParams = zod.object({
   "id": zod.uuid()
@@ -194,6 +195,15 @@ export const PublishAdminEventParams = zod.object({
 export const PublishAdminEventResponse = zod.void()
 
 /**
+ * @summary Takes the Event off the catalog (a draft again), only while nobody has ordered from it. A draft stays as it is.
+ */
+export const UnpublishAdminEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const UnpublishAdminEventResponse = zod.void()
+
+/**
  * @summary The audit trail of the Event: who did what, and when, oldest first.
  */
 export const GetAdminEventHistoryParams = zod.object({
@@ -204,7 +214,8 @@ export const GetAdminEventHistoryResponseItem = zod.object({
   "at": zod.iso.datetime({"offset":true}),
   "action": zod.string(),
   "actorId": zod.uuid(),
-  "actorName": zod.string()
+  "actorName": zod.string(),
+  "detail": zod.string().nullable()
 })
 export const GetAdminEventHistoryResponse = zod.array(GetAdminEventHistoryResponseItem)
 

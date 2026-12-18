@@ -457,10 +457,15 @@ export type updateAdminEventResponse404 = {
   status: 404
 }
 
+export type updateAdminEventResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
 export type updateAdminEventResponseSuccess = (updateAdminEventResponse204) & {
   headers: Headers;
 };
-export type updateAdminEventResponseError = (updateAdminEventResponse400 | updateAdminEventResponse401 | updateAdminEventResponse403 | updateAdminEventResponse404) & {
+export type updateAdminEventResponseError = (updateAdminEventResponse400 | updateAdminEventResponse401 | updateAdminEventResponse403 | updateAdminEventResponse404 | updateAdminEventResponse409) & {
   headers: Headers;
 };
 
@@ -476,7 +481,8 @@ export const getUpdateAdminEventUrl = (id: string,) => {
 
 /**
  * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
-(no id) added, missing ones removed.
+(no id) added, missing ones removed. With sales under way, what Buyers bought holds: a new price is for new
+Orders only, and a capacity moves without dropping below what is sold or reserved.
  */
 export const updateAdminEvent = async (id: string,
     eventFormRequest: EventFormRequest, options?: Parameters<typeof apiFetch>[1]): Promise<updateAdminEventResponse> => {
@@ -530,7 +536,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * @summary Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones
-(no id) added, missing ones removed.
+(no id) added, missing ones removed. With sales under way, what Buyers bought holds: a new price is for new
+Orders only, and a capacity moves without dropping below what is sold or reserved.
  */
 export const useUpdateAdminEvent = <TError = ValidationProblemDetails | ProblemDetails,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminEvent>>, TError,UpdateAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -760,6 +767,111 @@ export const usePublishAdminEvent = <TError = ProblemDetails,
         TContext
       > => {
       return useMutation(getPublishAdminEventMutationOptions(options), queryClient);
+    }
+    export type unpublishAdminEventResponse204 = {
+  data: void
+  status: 204
+}
+
+export type unpublishAdminEventResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type unpublishAdminEventResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type unpublishAdminEventResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type unpublishAdminEventResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type unpublishAdminEventResponseSuccess = (unpublishAdminEventResponse204) & {
+  headers: Headers;
+};
+export type unpublishAdminEventResponseError = (unpublishAdminEventResponse401 | unpublishAdminEventResponse403 | unpublishAdminEventResponse404 | unpublishAdminEventResponse409) & {
+  headers: Headers;
+};
+
+export type unpublishAdminEventResponse = (unpublishAdminEventResponseSuccess | unpublishAdminEventResponseError)
+
+export const getUnpublishAdminEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/events/${id}/unpublish`
+}
+
+/**
+ * @summary Takes the Event off the catalog (a draft again), only while nobody has ordered from it. A draft stays as it is.
+ */
+export const unpublishAdminEvent = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<unpublishAdminEventResponse> => {
+
+  return apiFetch<unpublishAdminEventResponse>(getUnpublishAdminEventUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpublishAdminEventMutationKey = () => ['unpublishAdminEvent'] as const;
+
+export const getUnpublishAdminEventMutationOptions = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpublishAdminEvent>>, TError,UnpublishAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpublishAdminEvent>>, TError,UnpublishAdminEventMutationVariables, TContext> => {
+
+const mutationKey = getUnpublishAdminEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpublishAdminEvent>>, UnpublishAdminEventMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  unpublishAdminEvent(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpublishAdminEventMutationResult = NonNullable<Awaited<ReturnType<typeof unpublishAdminEvent>>>
+
+    export type UnpublishAdminEventMutationError = ProblemDetails
+    export type UnpublishAdminEventMutationVariables = {id: string}
+
+    /** @summary Takes the Event off the catalog (a draft again), only while nobody has ordered from it. A draft stays as it is. */
+export const useUnpublishAdminEvent = <TError = ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpublishAdminEvent>>, TError,UnpublishAdminEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unpublishAdminEvent>>,
+        TError,
+        UnpublishAdminEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnpublishAdminEventMutationOptions(options), queryClient);
     }
     export type getAdminEventHistoryResponse200 = {
   data: AuditEntryView[]

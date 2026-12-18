@@ -1227,7 +1227,7 @@
         "tags": [
           "AdminEvents"
         ],
-        "summary": "Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones\n(no id) added, missing ones removed.",
+        "summary": "Replaces the Event's details and Ticket Types with the form's: listed Ticket Types are updated, new ones\n(no id) added, missing ones removed. With sales under way, what Buyers bought holds: a new price is for new\nOrders only, and a capacity moves without dropping below what is sold or reserved.",
         "operationId": "UpdateAdminEvent",
         "parameters": [
           {
@@ -1285,7 +1285,7 @@
             "description": "No Content"
           },
           "400": {
-            "description": "Bad Request",
+            "description": "The form breaks a rule, the capacity below what is taken included: the field at fault is named.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1296,6 +1296,16 @@
           },
           "404": {
             "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An Order was paid, so date, time, time zone and venue stay (EventScheduleLocked); or a Ticket Type with Orders\r\nwould be removed (TicketTypeHasOrders).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1441,6 +1451,71 @@
           },
           "422": {
             "description": "The Event still lacks something; the title says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/events/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "AdminEvents"
+        ],
+        "summary": "Takes the Event off the catalog (a draft again), only while nobody has ordered from it. A draft stays as it is.",
+        "operationId": "UnpublishAdminEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "There is no Event with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone has ordered from it (EventHasOrders), whatever became of the Order.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2510,7 +2585,8 @@
           "at",
           "action",
           "actorId",
-          "actorName"
+          "actorName",
+          "detail"
         ],
         "type": "object",
         "properties": {
@@ -2527,6 +2603,12 @@
           },
           "actorName": {
             "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

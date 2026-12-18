@@ -139,6 +139,35 @@ public sealed class Event
         Status = EventStatus.Published;
     }
 
+    /// <summary>
+    /// Takes the Event off the catalog, a draft again. Only an Event nobody ordered from may be: the caller checks
+    /// that against the Orders (none, whatever became of them).
+    /// </summary>
+    public void Unpublish()
+    {
+        if (Status != EventStatus.Published)
+        {
+            throw new DomainException("Only a published Event is unpublished.");
+        }
+
+        Status = EventStatus.Draft;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="venue"/> and <paramref name="schedule"/> would move the Event in time or place: its
+    /// start, end, time zone or venue. Once an Order is paid these are what the Buyer paid for, and stay.
+    /// </summary>
+    public bool MovesDateOrVenue(EventVenue venue, EventSchedule schedule)
+    {
+        ArgumentNullException.ThrowIfNull(venue);
+        ArgumentNullException.ThrowIfNull(schedule);
+
+        return venue != Venue
+            || schedule.StartsAt != Schedule.StartsAt
+            || schedule.EndsAt != Schedule.EndsAt
+            || schedule.TimeZoneId != Schedule.TimeZoneId;
+    }
+
     /// <summary>What still keeps this Event from being published; empty when it can be.</summary>
     public IReadOnlyList<PublicationRequirement> MissingForPublication
     {

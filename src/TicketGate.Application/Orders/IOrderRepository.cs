@@ -71,6 +71,12 @@ public interface IOrderRepository
     /// </summary>
     Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Whether any Order of the Event has been paid (its date and place are then what Buyers paid for).</summary>
+    Task<bool> HasPaidOrdersAsync(Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>The Event's Ticket Types that any Order has items of, whatever became of the Order.</summary>
+    Task<IReadOnlySet<Guid>> ListOrderedTicketTypesAsync(Guid eventId, CancellationToken cancellationToken);
+
     /// <summary>Orders still awaiting payment whose Reservation ended by <paramref name="now"/>, oldest first.</summary>
     Task<IReadOnlyList<Order>> ListOverdueAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken);
 

@@ -47,4 +47,4 @@ public sealed record AdminEventBody(
 public sealed record AdminTicketTypeBody(Guid Id, string Name, decimal Price, int Capacity, int Available);
 
 /// <summary>One line of an Event's audit trail.</summary>
-public sealed record AuditEntryBody(DateTimeOffset At, string Action, Guid ActorId, string ActorName);
+public sealed record AuditEntryBody(DateTimeOffset At, string Action, Guid ActorId, string ActorName, string? Detail = null);
