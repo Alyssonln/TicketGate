@@ -25,6 +25,7 @@ import type {
 
 import type {
   ProblemDetails,
+  RequestTicketCancellationRequest,
   SetTicketHolderRequest,
   TicketView,
   ValidationProblemDetails
@@ -72,7 +73,122 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type listMyTicketsResponse200 = {
+export type requestTicketCancellationResponse200 = {
+  data: TicketView
+  status: 200
+}
+
+export type requestTicketCancellationResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type requestTicketCancellationResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type requestTicketCancellationResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type requestTicketCancellationResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type requestTicketCancellationResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type requestTicketCancellationResponseSuccess = (requestTicketCancellationResponse200) & {
+  headers: Headers;
+};
+export type requestTicketCancellationResponseError = (requestTicketCancellationResponse400 | requestTicketCancellationResponse401 | requestTicketCancellationResponse403 | requestTicketCancellationResponse404 | requestTicketCancellationResponse409) & {
+  headers: Headers;
+};
+
+export type requestTicketCancellationResponse = (requestTicketCancellationResponseSuccess | requestTicketCancellationResponseError)
+
+export const getRequestTicketCancellationUrl = (id: string,) => {
+
+
+
+
+  return `/api/tickets/${id}/cancellation`
+}
+
+/**
+ * @summary Asks to cancel the Ticket (Solicitação de Cancelamento), with an optional reason, until its Event starts. It waits
+for an Administrator as CancellationRequested, without its QR; approved, its unit price comes back by Pix.
+ */
+export const requestTicketCancellation = async (id: string,
+    requestTicketCancellationRequest: RequestTicketCancellationRequest, options?: Parameters<typeof apiFetch>[1]): Promise<requestTicketCancellationResponse> => {
+
+  return apiFetch<requestTicketCancellationResponse>(getRequestTicketCancellationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(requestTicketCancellationRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestTicketCancellationMutationKey = () => ['requestTicketCancellation'] as const;
+
+export const getRequestTicketCancellationMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestTicketCancellation>>, TError,RequestTicketCancellationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestTicketCancellation>>, TError,RequestTicketCancellationMutationVariables, TContext> => {
+
+const mutationKey = getRequestTicketCancellationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestTicketCancellation>>, RequestTicketCancellationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  requestTicketCancellation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestTicketCancellationMutationResult = NonNullable<Awaited<ReturnType<typeof requestTicketCancellation>>>
+    export type RequestTicketCancellationMutationBody = RequestTicketCancellationRequest
+    export type RequestTicketCancellationMutationError = ValidationProblemDetails | ProblemDetails
+    export type RequestTicketCancellationMutationVariables = {id: string;data: RequestTicketCancellationRequest}
+
+    /**
+ * @summary Asks to cancel the Ticket (Solicitação de Cancelamento), with an optional reason, until its Event starts. It waits
+for an Administrator as CancellationRequested, without its QR; approved, its unit price comes back by Pix.
+ */
+export const useRequestTicketCancellation = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestTicketCancellation>>, TError,RequestTicketCancellationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestTicketCancellation>>,
+        TError,
+        RequestTicketCancellationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestTicketCancellationMutationOptions(options), queryClient);
+    }
+    export type listMyTicketsResponse200 = {
   data: TicketView[]
   status: 200
 }

@@ -12,3 +12,9 @@ public sealed record SetTicketHolderRequest
     /// </summary>
     public string? Cpf { get; init; }
 }
+
+/// <summary>Why the Buyer asks to cancel a Ticket; optional, up to 500 characters.</summary>
+public sealed record RequestTicketCancellationRequest
+{
+    public string? Reason { get; init; }
+}

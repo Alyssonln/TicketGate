@@ -275,7 +275,7 @@ public sealed class GetOrderHandler(
             return null;
         }
 
-        var refund = await refunds.FindLatestForOrderAsync(order.Id, cancellationToken);
+        var refund = await refunds.FindLatePixRefundAsync(order.Id, cancellationToken);
         return OrderDetails.From(order, @event, clock.GetUtcNow(), refund);
     }
 }

@@ -44,6 +44,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasDatabaseName(IdempotencyKeyPerBuyer);
 
         builder.Property(o => o.PixCopiaECola).HasMaxLength(512);
+        builder.Property(o => o.PaidByEndToEndId).HasMaxLength(32);
 
         builder.HasOne<Event>().WithMany().HasForeignKey(o => o.EventId).OnDelete(DeleteBehavior.Restrict);
 

@@ -54,6 +54,15 @@ public sealed record TicketBody(
     string? QrCode,
     string? HolderName,
     string? HolderCpf,
-    DateTimeOffset? CheckedInAt);
+    DateTimeOffset? CheckedInAt,
+    TicketCancellationBody? Cancellation = null,
+    TicketRefundBody? Refund = null);
+
+/// <summary>The latest Solicitação de Cancelamento of a Ticket, as its Buyer follows it.</summary>
+public sealed record TicketCancellationBody(
+    string Status, string? Reason, string? RefusalReason, DateTimeOffset RequestedAt, DateTimeOffset? DecidedAt);
+
+/// <summary>The Devolução of a cancelled Ticket's price.</summary>
+public sealed record TicketRefundBody(decimal Amount, string Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
 
 public sealed record RemainingStockBody(Guid TicketTypeId, string Name, int Available);

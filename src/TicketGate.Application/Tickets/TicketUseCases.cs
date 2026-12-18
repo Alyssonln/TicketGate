@@ -17,7 +17,7 @@ public sealed record SetTicketHolderCommand(Guid TicketId, string? Name, string?
 public sealed class SetTicketHolderHandler(
     ITicketRepository tickets,
     IEventRepository events,
-    ITicketTokens tokens,
+    TicketViews views,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<SetTicketHolderCommand, Result<TicketView>>
@@ -62,7 +62,7 @@ public sealed class SetTicketHolderHandler(
 
         ticket.SetHolder(command.Name, cpf, @event, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await TicketViews.ForBuyerAsync(tickets, tokens, ticket.Id, buyerId, cancellationToken);
+        return await views.ForBuyerAsync(ticket.Id, buyerId, cancellationToken);
     }
 }
 
@@ -73,7 +73,7 @@ public sealed record RegenerateTicketQrCommand(Guid TicketId);
 /// hash is kept, so the old token finds nothing from the moment this is saved.
 /// </summary>
 public sealed class RegenerateTicketQrHandler(
-    ITicketRepository tickets, ITicketTokens tokens, IUnitOfWork unitOfWork, ICurrentUser currentUser)
+    ITicketRepository tickets, ITicketTokens tokens, TicketViews views, IUnitOfWork unitOfWork, ICurrentUser currentUser)
     : ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>>
 {
     public async Task<Result<TicketView>> HandleAsync(RegenerateTicketQrCommand command, CancellationToken cancellationToken)
@@ -93,20 +93,10 @@ public sealed class RegenerateTicketQrHandler(
 
         ticket.RegenerateQr(tokens.TokenFor(ticket.Id, ticket.QrVersion + 1));
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await TicketViews.ForBuyerAsync(tickets, tokens, ticket.Id, buyerId, cancellationToken);
+        return await views.ForBuyerAsync(ticket.Id, buyerId, cancellationToken);
     }
 }
 
-internal static class TicketViews
-{
-    public static async Task<TicketView> ForBuyerAsync(
-        ITicketRepository tickets, ITicketTokens tokens, Guid ticketId, Guid buyerId, CancellationToken cancellationToken)
-    {
-        var listing = await tickets.FindListingForBuyerAsync(ticketId, buyerId, cancellationToken)
-            ?? throw new InvalidOperationException($"Ticket {ticketId} is gone.");
-        return TicketView.From(listing, tokens);
-    }
-}
 
 /// <summary>The expected refusals of the Ticket use cases.</summary>
 internal static class TicketFailures

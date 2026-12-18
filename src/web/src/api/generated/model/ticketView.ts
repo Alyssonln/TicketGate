@@ -4,6 +4,8 @@
  * TicketGate API
  * OpenAPI spec version: 1.0.0
  */
+import type { TicketCancellationView } from './ticketCancellationView';
+import type { TicketRefundView } from './ticketRefundView';
 import type { TicketStatus } from './ticketStatus';
 
 export interface TicketView {
@@ -26,4 +28,6 @@ export interface TicketView {
   holderCpf: string | null;
   /** @nullable */
   checkedInAt: string | null;
+  cancellation: null | TicketCancellationView;
+  refund: null | TicketRefundView;
 }

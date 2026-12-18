@@ -80,7 +80,7 @@ public sealed partial class PixPayments(
             return Applied.Nothing;
         }
 
-        if (await orders.MarkPaidAsync(order.Id, pix.PaidAt, now, cancellationToken))
+        if (await orders.MarkPaidAsync(order.Id, pix.PaidAt, pix.EndToEndId, now, cancellationToken))
         {
             order.MarkPaid(pix.PaidAt);
             await domainEvents.DispatchAsync(order.DomainEvents, cancellationToken);

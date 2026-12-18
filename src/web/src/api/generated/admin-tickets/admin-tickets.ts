@@ -5,22 +5,27 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   AdminTicketView,
+  CancellationReasonRequest,
   ProblemDetails,
   SearchAdminTicketsParams,
   ValidationProblemDetails
@@ -31,6 +36,26 @@ import { apiFetch } from '../../apiFetch';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -198,3 +223,118 @@ export function useSearchAdminTickets<TData = Awaited<ReturnType<typeof searchAd
 
 
 
+export type cancelAdminTicketResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelAdminTicketResponse400 = {
+  data: ValidationProblemDetails
+  status: 400
+}
+
+export type cancelAdminTicketResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type cancelAdminTicketResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type cancelAdminTicketResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type cancelAdminTicketResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type cancelAdminTicketResponseSuccess = (cancelAdminTicketResponse204) & {
+  headers: Headers;
+};
+export type cancelAdminTicketResponseError = (cancelAdminTicketResponse400 | cancelAdminTicketResponse401 | cancelAdminTicketResponse403 | cancelAdminTicketResponse404 | cancelAdminTicketResponse409) & {
+  headers: Headers;
+};
+
+export type cancelAdminTicketResponse = (cancelAdminTicketResponseSuccess | cancelAdminTicketResponseError)
+
+export const getCancelAdminTicketUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/tickets/${id}/cancel`
+}
+
+/**
+ * @summary Cancels a Valid Ticket directly (e.g. fraud), saying why: its unit goes back on sale and its unit price back to
+the Buyer by Pix (Devolução). A Ticket with a pending request is decided in the queue instead.
+ */
+export const cancelAdminTicket = async (id: string,
+    cancellationReasonRequest: CancellationReasonRequest, options?: Parameters<typeof apiFetch>[1]): Promise<cancelAdminTicketResponse> => {
+
+  return apiFetch<cancelAdminTicketResponse>(getCancelAdminTicketUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancellationReasonRequest)
+  }
+);}
+
+
+
+
+
+export const getCancelAdminTicketMutationKey = () => ['cancelAdminTicket'] as const;
+
+export const getCancelAdminTicketMutationOptions = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAdminTicket>>, TError,CancelAdminTicketMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAdminTicket>>, TError,CancelAdminTicketMutationVariables, TContext> => {
+
+const mutationKey = getCancelAdminTicketMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAdminTicket>>, CancelAdminTicketMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cancelAdminTicket(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAdminTicketMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAdminTicket>>>
+    export type CancelAdminTicketMutationBody = CancellationReasonRequest
+    export type CancelAdminTicketMutationError = ValidationProblemDetails | ProblemDetails
+    export type CancelAdminTicketMutationVariables = {id: string;data: CancellationReasonRequest}
+
+    /**
+ * @summary Cancels a Valid Ticket directly (e.g. fraud), saying why: its unit goes back on sale and its unit price back to
+the Buyer by Pix (Devolução). A Ticket with a pending request is decided in the queue instead.
+ */
+export const useCancelAdminTicket = <TError = ValidationProblemDetails | ProblemDetails,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAdminTicket>>, TError,CancelAdminTicketMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAdminTicket>>,
+        TError,
+        CancelAdminTicketMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelAdminTicketMutationOptions(options), queryClient);
+    }

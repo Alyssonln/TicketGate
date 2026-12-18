@@ -8,6 +8,7 @@ using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
 using TicketGate.Api.Orders;
 using TicketGate.Api.Sweeps;
+using TicketGate.Application.Cancellations;
 using TicketGate.Application;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Orders;
@@ -21,8 +22,10 @@ builder.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddOptions<OrderOptions>().BindConfiguration(OrderOptions.Section);
 builder.Services.AddOptions<RefundOptions>().BindConfiguration(RefundOptions.Section);
+builder.Services.AddOptions<CancellationOptions>().BindConfiguration(CancellationOptions.Section);
 builder.Services.AddHostedService<ExpirySweepWorker>();
 builder.Services.AddHostedService<RefundSweepWorker>();
+builder.Services.AddHostedService<CancellationSweepWorker>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();

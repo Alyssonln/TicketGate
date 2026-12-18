@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TicketGate.Application.Tickets;
+using TicketGate.Domain.Events;
 using TicketGate.Domain.Tickets;
 using TicketGate.Infrastructure.Persistence;
 
@@ -24,6 +25,43 @@ internal sealed class TicketRepository(TicketGateDbContext db) : ITicketReposito
     // Filtered before the projection: EF cannot translate a filter on what a constructor returns.
     public Task<TicketListing?> FindListingForBuyerAsync(Guid ticketId, Guid buyerId, CancellationToken cancellationToken) =>
         Listings(db.Tickets.Where(t => t.Id == ticketId && t.BuyerId == buyerId)).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<Ticket?> FindAsync(Guid ticketId, CancellationToken cancellationToken) =>
+        db.Tickets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
+
+    public async Task<bool> ChangeStatusAsync(
+        Guid ticketId, TicketStatus current, TicketStatus target, CancellationToken cancellationToken)
+    {
+        if (target == TicketStatus.Cancelled)
+        {
+            throw new ArgumentException("Cancelling also returns stock: use CancelAsync.", nameof(target));
+        }
+
+        return await db.Tickets
+            .Where(t => t.Id == ticketId && t.Status == current)
+            .ExecuteUpdateAsync(update => update.SetProperty(t => t.Status, target), cancellationToken) == 1;
+    }
+
+    /// <summary>
+    /// The status change is the guard (ADR 0002): only the caller that moves the row returns the unit, so two
+    /// cancellations of the same Ticket at once give one unit back.
+    /// </summary>
+    public async Task<bool> CancelAsync(Guid ticketId, TicketStatus from, CancellationToken cancellationToken)
+    {
+        var cancelled = await db.Tickets
+            .Where(t => t.Id == ticketId && t.Status == from)
+            .ExecuteUpdateAsync(update => update.SetProperty(t => t.Status, TicketStatus.Cancelled), cancellationToken);
+        if (cancelled == 0)
+        {
+            return false;
+        }
+
+        var ticketTypeId = await db.Tickets.Where(t => t.Id == ticketId).Select(t => t.TicketTypeId).SingleAsync(cancellationToken);
+        await db.Set<TicketType>()
+            .Where(t => t.Id == ticketTypeId)
+            .ExecuteUpdateAsync(update => update.SetProperty(t => t.Available, t => t.Available + 1), cancellationToken);
+        return true;
+    }
 
     private IQueryable<TicketListing> Listings(IQueryable<Ticket> tickets) =>
         from ticket in tickets.AsNoTracking()

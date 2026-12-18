@@ -8,6 +8,49 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Asks to cancel the Ticket (Solicitação de Cancelamento), with an optional reason, until its Event starts. It waits
+for an Administrator as CancellationRequested, without its QR; approved, its unit price comes back by Pix.
+ */
+export const RequestTicketCancellationParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RequestTicketCancellationBody = zod.object({
+  "reason": zod.string().nullish()
+}).describe('Why the Buyer asks to cancel a Ticket; optional, up to 500 characters.')
+
+export const RequestTicketCancellationResponse = zod.object({
+  "id": zod.uuid(),
+  "orderCode": zod.string(),
+  "eventId": zod.uuid(),
+  "eventName": zod.string(),
+  "venue": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "timeZone": zod.string(),
+  "eventStartsAt": zod.iso.datetime({"offset":true}),
+  "ticketTypeName": zod.string(),
+  "status": zod.enum(['Valid', 'CheckedIn', 'CancellationRequested', 'Cancelled']),
+  "qrCode": zod.string().nullable(),
+  "holderName": zod.string().nullable(),
+  "holderCpf": zod.string().nullable(),
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellation": zod.union([zod.null(),zod.object({
+  "status": zod.enum(['Pending', 'Approved', 'Refused']),
+  "reason": zod.string().nullable(),
+  "refusalReason": zod.string().nullable(),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "decidedAt": zod.iso.datetime({"offset":true}).nullable()
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
+})])
+})
+
+/**
  * @summary The signed-in Buyer's Tickets, soonest Event first, one per unit bought. `qrCode` is what the Ticket's QR
 encodes, only while it is Valid; `holderCpf` is always masked.
  */
@@ -26,7 +69,20 @@ export const ListMyTicketsResponseItem = zod.object({
   "qrCode": zod.string().nullable(),
   "holderName": zod.string().nullable(),
   "holderCpf": zod.string().nullable(),
-  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellation": zod.union([zod.null(),zod.object({
+  "status": zod.enum(['Pending', 'Approved', 'Refused']),
+  "reason": zod.string().nullable(),
+  "refusalReason": zod.string().nullable(),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "decidedAt": zod.iso.datetime({"offset":true}).nullable()
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
+})])
 })
 export const ListMyTicketsResponse = zod.array(ListMyTicketsResponseItem)
 
@@ -57,7 +113,20 @@ export const SetTicketHolderResponse = zod.object({
   "qrCode": zod.string().nullable(),
   "holderName": zod.string().nullable(),
   "holderCpf": zod.string().nullable(),
-  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellation": zod.union([zod.null(),zod.object({
+  "status": zod.enum(['Pending', 'Approved', 'Refused']),
+  "reason": zod.string().nullable(),
+  "refusalReason": zod.string().nullable(),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "decidedAt": zod.iso.datetime({"offset":true}).nullable()
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
+})])
 })
 
 /**
@@ -82,6 +151,19 @@ export const RegenerateTicketQrResponse = zod.object({
   "qrCode": zod.string().nullable(),
   "holderName": zod.string().nullable(),
   "holderCpf": zod.string().nullable(),
-  "checkedInAt": zod.iso.datetime({"offset":true}).nullable()
+  "checkedInAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellation": zod.union([zod.null(),zod.object({
+  "status": zod.enum(['Pending', 'Approved', 'Refused']),
+  "reason": zod.string().nullable(),
+  "refusalReason": zod.string().nullable(),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "decidedAt": zod.iso.datetime({"offset":true}).nullable()
+})]),
+  "refund": zod.union([zod.null(),zod.object({
+  "amount": zod.number(),
+  "status": zod.enum(['Requested', 'Completed', 'Failed']),
+  "requestedAt": zod.iso.datetime({"offset":true}),
+  "completedAt": zod.iso.datetime({"offset":true}).nullable()
+})])
 })
 

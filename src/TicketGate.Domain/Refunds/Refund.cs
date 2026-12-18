@@ -18,6 +18,9 @@ public enum RefundReason
     /// nothing, so all of it goes back.
     /// </summary>
     LatePix,
+
+    /// <summary>A Ticket of a paid Order was cancelled (request approved, or by an Administrator): its unit price goes back.</summary>
+    TicketCancelled,
 }
 
 /// <summary>
@@ -36,6 +39,9 @@ public sealed class Refund
     public Guid Id { get; private set; }
     public Guid OrderId { get; private set; }
     public Guid BuyerId { get; private set; }
+
+    /// <summary>The cancelled Ticket whose price goes back, for <see cref="RefundReason.TicketCancelled"/>.</summary>
+    public Guid? TicketId { get; private set; }
 
     /// <summary>The Pix given back.</summary>
     public string EndToEndId { get; private set; }
@@ -74,6 +80,36 @@ public sealed class Refund
             EndToEndId = endToEndId,
             Amount = Money.Brl(amount),
             Reason = RefundReason.LatePix,
+            Status = RefundStatus.Requested,
+            RequestedAt = now,
+        };
+    }
+
+    /// <summary>
+    /// Gives back the unit price of <paramref name="ticket"/>, cancelled, out of <paramref name="endToEndId"/>, the
+    /// Pix that paid its Order (a part of it: the provider takes several Devoluções of one Pix, up to what it paid).
+    /// </summary>
+    public static Refund OfCancelledTicket(Order order, Tickets.Ticket ticket, string endToEndId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentException.ThrowIfNullOrWhiteSpace(endToEndId);
+
+        if (ticket.OrderId != order.Id)
+        {
+            throw new DomainException("A Ticket is given back only from its own Order's Pix.");
+        }
+
+        var item = order.Items.Single(i => i.TicketTypeId == ticket.TicketTypeId);
+        return new Refund
+        {
+            Id = Guid.CreateVersion7(now),
+            OrderId = order.Id,
+            BuyerId = order.BuyerId,
+            TicketId = ticket.Id,
+            EndToEndId = endToEndId,
+            Amount = item.UnitPrice,
+            Reason = RefundReason.TicketCancelled,
             Status = RefundStatus.Requested,
             RequestedAt = now,
         };

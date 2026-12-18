@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import {
   getListMyTicketsQueryKey,
   regenerateTicketQr,
+  requestTicketCancellation,
   setTicketHolder,
   useListMyTickets,
 } from '../../api/generated/tickets/tickets';
@@ -19,7 +20,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { FormField } from '../account/FormField';
-import { formatEventDate, formatEventTime } from '../catalog/format';
+import { formatBrl, formatEventDate, formatEventTime } from '../catalog/format';
 import { okBody } from '../catalog/responses';
 
 const statusLabels: Record<TicketStatus, string> = {
@@ -105,7 +106,9 @@ function TicketCard({ ticket }: { ticket: TicketView }) {
         <p className="mt-3 inline-block rounded-button border-2 border-border px-2 py-0.5 text-sm font-semibold">
           {statusText(ticket)}
         </p>
+        <CancellationNote ticket={ticket} />
         <Holder ticket={ticket} editable={canChangeHolder} />
+        {canChangeHolder && <RequestCancellation ticketId={ticket.id} />}
         {notice && (
           <p role="status" className="mt-3 text-sm font-semibold">
             {notice}
@@ -312,6 +315,117 @@ function RegenerateQr({ ticketId, onDone }: { ticketId: string; onDone: () => vo
               }}
             >
               Gerar novo QR
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Where the Ticket's cancellation stands: waiting, refused and why, or its price on its way back. */
+function CancellationNote({ ticket }: { ticket: TicketView }) {
+  const { cancellation, refund } = ticket;
+  if (refund) {
+    const amount = formatBrl(refund.amount);
+    return (
+      <p className="mt-2 text-sm">
+        {refund.status === 'Completed'
+          ? `${amount} devolvidos via Pix.`
+          : refund.status === 'Failed'
+            ? `Não foi possível devolver ${amount}. Fale com a gente pelo e-mail do pedido.`
+            : `Devolução de ${amount} em andamento.`}
+      </p>
+    );
+  }
+
+  if (ticket.status === 'CancellationRequested') {
+    return (
+      <p className="mt-2 text-sm text-muted-foreground">
+        Aguardando a análise do administrador. Enquanto isso, o ingresso não pode ser usado.
+      </p>
+    );
+  }
+
+  if (ticket.status === 'Valid' && cancellation?.status === 'Refused') {
+    return <p className="mt-2 text-sm">{`Cancelamento recusado: ${cancellation.refusalReason ?? ''}`}</p>;
+  }
+
+  return null;
+}
+
+/** Asks to cancel a Valid Ticket, with an optional reason, after the Buyer confirms. */
+function RequestCancellation({ ticketId }: { ticketId: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
+  const request = useMutation({
+    mutationFn: () => requestTicketCancellation(ticketId, { reason: reason.trim() || null }),
+    onSuccess: async (response) => {
+      if (response.status !== 200) {
+        setFailure(
+          response.status === 409
+            ? 'Este ingresso não pode mais ser cancelado: o evento já começou ou ele mudou de situação.'
+            : 'Não foi possível solicitar o cancelamento. Tente de novo em instantes.',
+        );
+        return;
+      }
+      setOpen(false);
+      await queryClient.invalidateQueries({ queryKey: getListMyTicketsQueryKey() });
+    },
+    onError: () => {
+      setFailure('Não foi possível solicitar o cancelamento. Tente de novo em instantes.');
+    },
+  });
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-3 px-0 underline"
+        onClick={() => {
+          setFailure(null);
+          setOpen(true);
+        }}
+      >
+        Solicitar cancelamento
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Solicitar o cancelamento?</DialogTitle>
+          <DialogDescription>
+            Um administrador analisa o pedido. Aprovado, o ingresso é cancelado e o valor dele volta para você
+            via Pix. Até a decisão, o ingresso não pode ser usado.
+          </DialogDescription>
+          <label className="mt-4 grid gap-1 text-sm font-semibold">
+            Motivo (opcional)
+            <textarea
+              className="min-h-20 rounded-button border-2 border-border bg-card p-2 font-normal"
+              maxLength={500}
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+          </label>
+          {failure && (
+            <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
+              {failure}
+            </p>
+          )}
+          <div className="mt-6 flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="ghost">Manter o ingresso</Button>
+            </DialogClose>
+            <Button
+              disabled={request.isPending}
+              onClick={() => {
+                request.mutate();
+              }}
+            >
+              Solicitar cancelamento
             </Button>
           </div>
         </DialogContent>

@@ -168,3 +168,95 @@ describe('A new QR', () => {
     expect(ticket.queryByRole('button', { name: 'Gerar novo QR' })).not.toBeInTheDocument();
   });
 });
+
+describe('asking to cancel a ticket', () => {
+  it('sends the optional reason and shows the ticket waiting for the administrator, without its QR', async () => {
+    const user = userEvent.setup();
+    serveSession(aBuyer());
+    const api = serveTicketsApi([aTicket()]);
+    openMyTickets();
+    const ticket = within(await screen.findByRole('article', { name: /Festival Aurora/ }));
+
+    await user.click(ticket.getByRole('button', { name: 'Solicitar cancelamento' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Solicitar o cancelamento?' }));
+    await user.type(dialog.getByLabelText('Motivo (opcional)'), 'Não vou poder ir');
+    await user.click(dialog.getByRole('button', { name: 'Solicitar cancelamento' }));
+
+    expect(await ticket.findByText('Cancelamento pendente')).toBeInTheDocument();
+    expect(ticket.getByText(/Aguardando a análise do administrador/)).toBeInTheDocument();
+    expect(ticket.queryByRole('img', { name: 'QR code do ingresso' })).not.toBeInTheDocument();
+    expect(api.cancellations).toEqual([{ reason: 'Não vou poder ir' }]);
+  });
+
+  it('is not offered once the event has started or for a ticket that is not valid', async () => {
+    serveSession(aBuyer());
+    serveTickets([
+      aTicket({ id: 't1', eventStartsAt: '2020-01-01T00:00:00Z' }),
+      aTicket({ id: 't2', status: 'CheckedIn', qrCode: null }),
+    ]);
+
+    openMyTickets();
+
+    await screen.findAllByRole('article', { name: /Festival Aurora/ });
+    expect(screen.queryByRole('button', { name: 'Solicitar cancelamento' })).not.toBeInTheDocument();
+  });
+
+  it('tells why it was refused, the ticket valid again', async () => {
+    serveSession(aBuyer());
+    serveTickets([
+      aTicket({
+        cancellation: {
+          status: 'Refused',
+          reason: null,
+          refusalReason: 'Fora do prazo',
+          requestedAt: '2027-01-10T12:00:00Z',
+          decidedAt: '2027-01-11T12:00:00Z',
+        },
+      }),
+    ]);
+
+    openMyTickets();
+
+    const ticket = within(await screen.findByRole('article', { name: /Festival Aurora/ }));
+    expect(ticket.getByText('Cancelamento recusado: Fora do prazo')).toBeInTheDocument();
+    expect(ticket.getByRole('img', { name: 'QR code do ingresso' })).toBeInTheDocument();
+  });
+
+  it('shows the refund of an approved cancellation until it is given back', async () => {
+    const approved = {
+      status: 'Approved' as const,
+      reason: null,
+      refusalReason: null,
+      requestedAt: '2027-01-10T12:00:00Z',
+      decidedAt: '2027-01-11T12:00:00Z',
+    };
+    serveSession(aBuyer());
+    serveTickets([
+      aTicket({
+        id: 't1',
+        status: 'Cancelled',
+        qrCode: null,
+        cancellation: approved,
+        refund: { amount: 180, status: 'Requested', requestedAt: '2027-01-11T12:00:00Z', completedAt: null },
+      }),
+      aTicket({
+        id: 't2',
+        status: 'Cancelled',
+        qrCode: null,
+        cancellation: approved,
+        refund: {
+          amount: 180,
+          status: 'Completed',
+          requestedAt: '2027-01-11T12:00:00Z',
+          completedAt: '2027-01-11T12:01:00Z',
+        },
+      }),
+    ]);
+
+    openMyTickets();
+
+    const [requested, completed] = await screen.findAllByRole('article', { name: /Festival Aurora/ });
+    expect(requested).toHaveTextContent('Devolução de R$ 180,00 em andamento');
+    expect(completed).toHaveTextContent('R$ 180,00 devolvidos via Pix');
+  });
+});

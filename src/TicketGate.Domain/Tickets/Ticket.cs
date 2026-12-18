@@ -138,6 +138,42 @@ public sealed class Ticket
         TokenHash = HashToken(token);
     }
 
+    /// <summary>
+    /// The Buyer asks to cancel this Valid Ticket, until <paramref name="event"/>, its Event, starts: it becomes
+    /// CancellationRequested (no longer usable at the door) until an Administrator decides. The reason is optional.
+    /// </summary>
+    public CancellationRequest RequestCancellation(Event @event, string? reason, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(@event);
+
+        if (@event.Id != EventId)
+        {
+            throw new DomainException("This is not the Ticket's Event.");
+        }
+
+        EnsureValid();
+        if (now >= @event.Schedule.StartsAt)
+        {
+            throw new DomainException("The Event has started: its Tickets can no longer be cancelled on request.");
+        }
+
+        var request = CancellationRequest.For(this, reason, now);
+        Status = TicketStatus.CancellationRequested;
+        return request;
+    }
+
+    /// <summary>An Administrator cancels this Valid Ticket directly (e.g. fraud), saying why.</summary>
+    public void CancelByAdministrator(string reason)
+    {
+        EnsureValid();
+        if (CancellationRequest.Trimmed(reason, "A cancellation reason") is null)
+        {
+            throw new DomainException("An Administrator cancelling a Ticket says why.");
+        }
+
+        Status = TicketStatus.Cancelled;
+    }
+
     public static byte[] HashToken(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 
     private static void EnsureLongEnough(string token)
@@ -152,7 +188,7 @@ public sealed class Ticket
     {
         if (Status != TicketStatus.Valid)
         {
-            throw new DomainException($"The Ticket is {Status}; only a Valid Ticket changes its Holder or QR.");
+            throw new DomainException($"The Ticket is {Status}; only a Valid Ticket changes or is cancelled.");
         }
     }
 }

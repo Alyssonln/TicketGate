@@ -26,6 +26,8 @@ public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> op
 
     public DbSet<Refund> Refunds => Set<Refund>();
 
+    public DbSet<CancellationRequest> CancellationRequests => Set<CancellationRequest>();
+
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     internal DbSet<ImageRecord> Images => Set<ImageRecord>();

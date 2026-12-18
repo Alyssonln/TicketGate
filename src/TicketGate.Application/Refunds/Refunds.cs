@@ -13,8 +13,11 @@ public interface IRefundRepository
 
     Task<Refund?> FindAsync(Guid refundId, CancellationToken cancellationToken);
 
-    /// <summary>The Order's latest Refund, if any.</summary>
-    Task<Refund?> FindLatestForOrderAsync(Guid orderId, CancellationToken cancellationToken);
+    /// <summary>The Order's latest Refund of a late Pix (the whole Pix given back), if any.</summary>
+    Task<Refund?> FindLatePixRefundAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>The Refunds of these cancelled Tickets (one each at most).</summary>
+    Task<IReadOnlyList<Refund>> ListForTicketsAsync(IReadOnlyCollection<Guid> ticketIds, CancellationToken cancellationToken);
 
     /// <summary>Refunds still requested, asked for at or before <paramref name="requestedBy"/>, oldest first.</summary>
     Task<IReadOnlyList<Refund>> ListRequestedAsync(DateTimeOffset requestedBy, int limit, CancellationToken cancellationToken);

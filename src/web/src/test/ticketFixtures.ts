@@ -22,6 +22,8 @@ export function aTicket(overrides: Partial<TicketView> = {}): TicketView {
     holderName: null,
     holderCpf: null,
     checkedInAt: null,
+    cancellation: null,
+    refund: null,
     ...overrides,
   };
 }
@@ -43,6 +45,7 @@ export function serveTicketsApi(initial: TicketView[], holderOutcome?: Problem) 
     tickets: initial,
     holders: [] as unknown[],
     regenerated: 0,
+    cancellations: [] as unknown[],
   };
   const replace = (id: string, change: Partial<TicketView>) => {
     state.tickets = state.tickets.map((t) => (t.id === id ? { ...t, ...change } : t));
@@ -63,6 +66,23 @@ export function serveTicketsApi(initial: TicketView[], holderOutcome?: Problem) 
           ...(cpf === undefined
             ? {}
             : { holderCpf: cpf ? `***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**` : null }),
+        }),
+      );
+    }),
+    http.post('*/api/tickets/:id/cancellation', async ({ params, request }) => {
+      const body = (await request.json()) as { reason?: string | null };
+      state.cancellations.push(body);
+      return HttpResponse.json(
+        replace(String(params.id), {
+          status: 'CancellationRequested',
+          qrCode: null,
+          cancellation: {
+            status: 'Pending',
+            reason: body.reason?.trim() || null,
+            refusalReason: null,
+            requestedAt: '2027-01-10T12:00:00Z',
+            decidedAt: null,
+          },
         }),
       );
     }),

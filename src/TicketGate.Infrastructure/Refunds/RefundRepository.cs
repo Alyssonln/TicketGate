@@ -12,12 +12,19 @@ internal sealed class RefundRepository(TicketGateDbContext db) : IRefundReposito
     public Task<Refund?> FindAsync(Guid refundId, CancellationToken cancellationToken) =>
         db.Refunds.AsNoTracking().SingleOrDefaultAsync(r => r.Id == refundId, cancellationToken);
 
-    public Task<Refund?> FindLatestForOrderAsync(Guid orderId, CancellationToken cancellationToken) =>
+    public Task<Refund?> FindLatePixRefundAsync(Guid orderId, CancellationToken cancellationToken) =>
         db.Refunds.AsNoTracking()
-            .Where(r => r.OrderId == orderId)
+            .Where(r => r.OrderId == orderId && r.Reason == RefundReason.LatePix)
             .OrderByDescending(r => r.RequestedAt)
             .ThenByDescending(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Refund>> ListForTicketsAsync(
+        IReadOnlyCollection<Guid> ticketIds, CancellationToken cancellationToken)
+    {
+        var ids = ticketIds.Cast<Guid?>().ToList();
+        return await db.Refunds.AsNoTracking().Where(r => ids.Contains(r.TicketId)).ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<Refund>> ListRequestedAsync(
         DateTimeOffset requestedBy, int limit, CancellationToken cancellationToken) =>

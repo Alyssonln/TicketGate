@@ -14,6 +14,7 @@ import type {
 } from 'msw';
 
 import type {
+  RequestTicketCancellationRequest,
   SetTicketHolderRequest,
   TicketView
 } from '../model';
@@ -21,11 +22,24 @@ import type {
 import {
   getListMyTicketsResponseMock,
   getRegenerateTicketQrResponseMock,
+  getRequestTicketCancellationResponseMock,
   getSetTicketHolderResponseMock
 } from './tickets.faker';
 
-export { getListMyTicketsResponseMock, getSetTicketHolderResponseMock, getRegenerateTicketQrResponseMock } from './tickets.faker';
+export { getRequestTicketCancellationResponseMock, getListMyTicketsResponseMock, getSetTicketHolderResponseMock, getRegenerateTicketQrResponseMock } from './tickets.faker';
 
+
+export const getRequestTicketCancellationMockHandler = (overrideResponse?: TicketView | ((info: Parameters<HttpResponseResolver<{ id: string }, RequestTicketCancellationRequest>>[0]) => Promise<TicketView> | TicketView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, RequestTicketCancellationRequest>('*/api/tickets/:id/cancellation', async (info: Parameters<HttpResponseResolver<{ id: string }, RequestTicketCancellationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRequestTicketCancellationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 
 export const getListMyTicketsMockHandler = (overrideResponse?: TicketView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TicketView[]> | TicketView[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/tickets', async (info: Parameters<HttpResponseResolver>[0]) => {
@@ -63,6 +77,7 @@ export const getRegenerateTicketQrMockHandler = (overrideResponse?: TicketView |
   }, options)
 }
 export const getTicketsMock = () => [
+  getRequestTicketCancellationMockHandler(),
   getListMyTicketsMockHandler(),
   getSetTicketHolderMockHandler(),
   getRegenerateTicketQrMockHandler()

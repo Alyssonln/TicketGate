@@ -81,13 +81,14 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         Orders().SingleOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
     public async Task<bool> MarkPaidAsync(
-        Guid orderId, DateTimeOffset paidAt, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Guid orderId, DateTimeOffset paidAt, string endToEndId, DateTimeOffset now, CancellationToken cancellationToken) =>
         await db.Orders
             .Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingPayment && o.ExpiresAt > paidAt)
             .ExecuteUpdateAsync(
                 update => update
                     .SetProperty(o => o.Status, OrderStatus.Paid)
                     .SetProperty(o => o.PaidAt, paidAt)
+                    .SetProperty(o => o.PaidByEndToEndId, endToEndId)
                     .SetProperty(o => o.EndedAt, now),
                 cancellationToken) == 1;
 

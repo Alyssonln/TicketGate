@@ -58,6 +58,9 @@ public sealed class Order
     /// <summary>When its Pix was paid, once it is <see cref="OrderStatus.Paid"/>.</summary>
     public DateTimeOffset? PaidAt { get; private set; }
 
+    /// <summary>The end-to-end id of the Pix that paid it: what a cancelled Ticket's price is given back from.</summary>
+    public string? PaidByEndToEndId { get; private set; }
+
     /// <summary>
     /// When the platform recorded that it stopped awaiting payment (paid, expired or given up), by its own clock. The
     /// transition in the database sets it, with the status.

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TicketGate.Domain;
 using TicketGate.Domain.Orders;
 using TicketGate.Domain.Refunds;
+using TicketGate.Domain.Tickets;
 
 namespace TicketGate.Infrastructure.Persistence.Configurations;
 
@@ -28,6 +29,10 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         // The refund sweep looks for the ones still requested.
         builder.HasIndex(r => r.RequestedAt).HasFilter("\"Status\" = 'Requested'");
         builder.HasIndex(r => r.OrderId);
+
+        // A Ticket's price is given back once: by the cancellation that won (ADR 0002), and this says so too.
+        builder.HasIndex(r => r.TicketId).IsUnique().HasFilter("\"TicketId\" IS NOT NULL");
+        builder.HasOne<Ticket>().WithMany().HasForeignKey(r => r.TicketId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Order>().WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Restrict);
     }

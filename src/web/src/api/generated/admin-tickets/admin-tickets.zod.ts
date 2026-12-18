@@ -30,3 +30,17 @@ export const SearchAdminTicketsResponseItem = zod.object({
 })
 export const SearchAdminTicketsResponse = zod.array(SearchAdminTicketsResponseItem)
 
+/**
+ * @summary Cancels a Valid Ticket directly (e.g. fraud), saying why: its unit goes back on sale and its unit price back to
+the Buyer by Pix (Devolução). A Ticket with a pending request is decided in the queue instead.
+ */
+export const CancelAdminTicketParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CancelAdminTicketBody = zod.object({
+  "reason": zod.string().nullable()
+}).describe('Why an Administrator refuses a request or cancels a Ticket; required.')
+
+export const CancelAdminTicketResponse = zod.void()
+

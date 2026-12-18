@@ -1,6 +1,7 @@
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import { cn } from '../../lib/cn';
 import { useSession } from '../account/session';
+import { AdminCancellationsPage } from './AdminCancellationsPage';
 import { AdminEventsPage } from './AdminEventsPage';
 import { AdminOrderPage } from './AdminOrderPage';
 import { AdminOrdersPage } from './AdminOrdersPage';
@@ -37,6 +38,9 @@ export function AdminArea() {
           <NavLink to="/admin/ingressos" className={({ isActive }) => navItem(isActive)}>
             Ingressos
           </NavLink>
+          <NavLink to="/admin/cancelamentos" className={({ isActive }) => navItem(isActive)}>
+            Cancelamentos
+          </NavLink>
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -46,6 +50,7 @@ export function AdminArea() {
             <Link to="/admin">Eventos</Link>
             <Link to="/admin/pedidos">Pedidos</Link>
             <Link to="/admin/ingressos">Ingressos</Link>
+            <Link to="/admin/cancelamentos">Cancelamentos</Link>
           </nav>
           <span className="ml-auto text-muted-foreground">{session.account?.name}</span>
           <Link to="/" className="underline">
@@ -61,6 +66,7 @@ export function AdminArea() {
             <Route path="pedidos" element={<AdminOrdersPage />} />
             <Route path="pedidos/:id" element={<AdminOrderPage />} />
             <Route path="ingressos" element={<TicketSearchPage />} />
+            <Route path="cancelamentos" element={<AdminCancellationsPage />} />
           </Routes>
         </main>
       </div>

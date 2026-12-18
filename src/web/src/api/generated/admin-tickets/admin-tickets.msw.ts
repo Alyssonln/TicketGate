@@ -14,7 +14,8 @@ import type {
 } from 'msw';
 
 import type {
-  AdminTicketView
+  AdminTicketView,
+  CancellationReasonRequest
 } from '../model';
 
 import {
@@ -35,6 +36,17 @@ export const getSearchAdminTicketsMockHandler = (overrideResponse?: AdminTicketV
       })
   }, options)
 }
+
+export const getCancelAdminTicketMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, CancellationReasonRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, CancellationReasonRequest>('*/api/admin/tickets/:id/cancel', async (info: Parameters<HttpResponseResolver<{ id: string }, CancellationReasonRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
 export const getAdminTicketsMock = () => [
-  getSearchAdminTicketsMockHandler()
+  getSearchAdminTicketsMockHandler(),
+  getCancelAdminTicketMockHandler()
 ]

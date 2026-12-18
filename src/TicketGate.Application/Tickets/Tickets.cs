@@ -1,4 +1,7 @@
 using TicketGate.Application.Abstractions;
+using TicketGate.Application.Cancellations;
+using TicketGate.Application.Refunds;
+using TicketGate.Domain.Refunds;
 using TicketGate.Domain.Orders;
 using TicketGate.Domain.Tickets;
 
@@ -48,6 +51,21 @@ public interface ITicketRepository
 
     /// <summary>One of the Buyer's Tickets as "Meus ingressos" lists it; null if not theirs.</summary>
     Task<TicketListing?> FindListingForBuyerAsync(Guid ticketId, Guid buyerId, CancellationToken cancellationToken);
+
+    /// <summary>Any Buyer's Ticket (for an Administrator), not tracked.</summary>
+    Task<Ticket?> FindAsync(Guid ticketId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <paramref name="current"/> → <paramref name="target"/> if the Ticket is still <paramref name="current"/> (a conditional
+    /// UPDATE); false when something else changed it first. Not for cancelling: see <see cref="CancelAsync"/>.
+    /// </summary>
+    Task<bool> ChangeStatusAsync(Guid ticketId, TicketStatus current, TicketStatus target, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <paramref name="from"/> → Cancelled, and its unit back on sale, if the Ticket is still <paramref name="from"/>;
+    /// false when something else changed it first. Inside the caller's transaction.
+    /// </summary>
+    Task<bool> CancelAsync(Guid ticketId, TicketStatus from, CancellationToken cancellationToken);
 }
 
 /// <summary>A paid Order gets one Ticket per unit, each with its own QR, in the transaction that paid it.</summary>
@@ -76,6 +94,8 @@ public sealed class IssueTicketsWhenOrderPaid(ITicketRepository tickets, ITicket
 /// <summary>
 /// A Ticket as its Buyer sees it in "Meus ingressos". <see cref="QrCode"/> is what the QR encodes, only while the
 /// Ticket is Valid: a used or cancelled Ticket shows its status instead. <see cref="HolderCpf"/> is always masked.
+/// <see cref="Cancellation"/> is its latest Solicitação de Cancelamento (pending, approved, or refused and why), and
+/// <see cref="Refund"/> the Devolução of its price once it is cancelled.
 /// </summary>
 public sealed record TicketView(
     Guid Id,
@@ -92,9 +112,12 @@ public sealed record TicketView(
     string? QrCode,
     string? HolderName,
     string? HolderCpf,
-    DateTimeOffset? CheckedInAt)
+    DateTimeOffset? CheckedInAt,
+    TicketCancellationView? Cancellation,
+    TicketRefundView? Refund)
 {
-    internal static TicketView From(TicketListing listing, ITicketTokens tokens) =>
+    internal static TicketView From(
+        TicketListing listing, ITicketTokens tokens, CancellationRequest? cancellation, Refund? refund) =>
         new(
             listing.Id,
             listing.OrderCode,
@@ -110,19 +133,65 @@ public sealed record TicketView(
             listing.Status == TicketStatus.Valid ? tokens.TokenFor(listing.Id, listing.QrVersion) : null,
             listing.HolderName,
             listing.HolderCpf?.Masked,
-            listing.CheckedInAt);
+            listing.CheckedInAt,
+            cancellation is null
+                ? null
+                : new TicketCancellationView(
+                    cancellation.Status,
+                    cancellation.Reason,
+                    cancellation.RefusalReason,
+                    cancellation.RequestedAt,
+                    cancellation.DecidedAt),
+            refund is null ? null : new TicketRefundView(refund.Amount.Amount, refund.Status, refund.RequestedAt, refund.CompletedAt));
 }
+
+/// <summary>A Ticket's latest Solicitação de Cancelamento as its Buyer follows it.</summary>
+public sealed record TicketCancellationView(
+    CancellationRequestStatus Status,
+    string? Reason,
+    string? RefusalReason,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? DecidedAt);
+
+/// <summary>The Devolução of a cancelled Ticket's price: Requested until the provider gives it back (Completed).</summary>
+public sealed record TicketRefundView(decimal Amount, RefundStatus Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);
 
 public sealed record ListMyTicketsQuery;
 
 /// <summary>The signed-in Buyer's Tickets; nobody sees another Buyer's.</summary>
-public sealed class ListMyTicketsHandler(ITicketRepository tickets, ITicketTokens tokens, ICurrentUser currentUser)
+public sealed class ListMyTicketsHandler(TicketViews views, ICurrentUser currentUser)
     : IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>
 {
-    public async Task<IReadOnlyList<TicketView>> HandleAsync(ListMyTicketsQuery query, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<TicketView>> HandleAsync(ListMyTicketsQuery query, CancellationToken cancellationToken)
     {
         var buyerId = currentUser.Id ?? throw new InvalidOperationException("Only a signed-in Buyer has Tickets.");
-        var listings = await tickets.ListForBuyerAsync(buyerId, cancellationToken);
-        return [.. listings.Select(listing => TicketView.From(listing, tokens))];
+        return views.ListForBuyerAsync(buyerId, cancellationToken);
+    }
+}
+
+/// <summary>A Buyer's Tickets as "Meus ingressos" shows them, with their cancellations and Devoluções.</summary>
+public sealed class TicketViews(
+    ITicketRepository tickets, ITicketTokens tokens, ICancellationRepository cancellations, IRefundRepository refunds)
+{
+    public async Task<IReadOnlyList<TicketView>> ListForBuyerAsync(Guid buyerId, CancellationToken cancellationToken) =>
+        await ViewsAsync(await tickets.ListForBuyerAsync(buyerId, cancellationToken), cancellationToken);
+
+    public async Task<TicketView> ForBuyerAsync(Guid ticketId, Guid buyerId, CancellationToken cancellationToken)
+    {
+        var listing = await tickets.FindListingForBuyerAsync(ticketId, buyerId, cancellationToken)
+            ?? throw new InvalidOperationException($"Ticket {ticketId} is gone.");
+        return (await ViewsAsync([listing], cancellationToken))[0];
+    }
+
+    private async Task<IReadOnlyList<TicketView>> ViewsAsync(
+        IReadOnlyList<TicketListing> listings, CancellationToken cancellationToken)
+    {
+        var ids = listings.Select(l => l.Id).ToList();
+        var latest = (await cancellations.ListLatestForTicketsAsync(ids, cancellationToken)).ToDictionary(c => c.TicketId);
+        var given = (await refunds.ListForTicketsAsync(ids, cancellationToken)).ToDictionary(r => r.TicketId!.Value);
+        return
+        [
+            .. listings.Select(l => TicketView.From(l, tokens, latest.GetValueOrDefault(l.Id), given.GetValueOrDefault(l.Id))),
+        ];
     }
 }

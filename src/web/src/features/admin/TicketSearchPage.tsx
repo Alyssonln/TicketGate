@@ -1,10 +1,16 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useSearchAdminTickets } from '../../api/generated/admin-tickets/admin-tickets';
+import {
+  cancelAdminTicket,
+  getSearchAdminTicketsQueryKey,
+  useSearchAdminTickets,
+} from '../../api/generated/admin-tickets/admin-tickets';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { okBody } from '../catalog/responses';
 import { adminButton } from './adminStyles';
+import { DecisionDialog } from './DecisionDialog';
 import { formatInstant, ticketStatusLabels } from './labels';
 
 /** Finds Tickets by the Order's code or the Buyer's e-mail, to help someone at the door. */
@@ -65,6 +71,9 @@ export function TicketSearchPage() {
                     <th className="px-4 py-2 font-medium">Comprador</th>
                     <th className="px-4 py-2 font-medium">Titular</th>
                     <th className="px-4 py-2 font-medium">Situação</th>
+                    <th className="px-4 py-2 font-medium">
+                      <span className="sr-only">Ações</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -97,6 +106,9 @@ export function TicketSearchPage() {
                           </span>
                         )}
                       </td>
+                      <td className="px-4 py-2 text-right">
+                        {ticket.status === 'Valid' && <CancelTicket ticketId={ticket.id} />}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -104,6 +116,60 @@ export function TicketSearchPage() {
             ))}
         </section>
       )}
+    </>
+  );
+}
+
+/** Cancels a Valid Ticket directly (e.g. fraud), with the reason the Administrator must give. */
+function CancelTicket({ ticketId }: { ticketId: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const cancel = useMutation({
+    mutationFn: (reason: string) => cancelAdminTicket(ticketId, { reason }),
+    onSuccess: async (response) => {
+      if (response.status !== 204) {
+        setFailure(
+          response.status === 409
+            ? 'Este ingresso não está mais válido (ou tem uma solicitação pendente na fila).'
+            : 'Não foi possível cancelar o ingresso. Tente de novo.',
+        );
+        return;
+      }
+      setOpen(false);
+      await queryClient.invalidateQueries({ queryKey: getSearchAdminTicketsQueryKey() });
+    },
+    onError: () => {
+      setFailure('Não foi possível cancelar o ingresso. Tente de novo.');
+    },
+  });
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        className={adminButton}
+        onClick={() => {
+          setFailure(null);
+          setOpen(true);
+        }}
+      >
+        Cancelar ingresso
+      </Button>
+      <DecisionDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Cancelar este ingresso?"
+        description="Use em casos como fraude. A unidade volta à venda e o preço do ingresso volta ao comprador via Pix."
+        confirmLabel="Cancelar e devolver"
+        reasonLabel="Motivo"
+        pending={cancel.isPending}
+        failure={failure}
+        onConfirm={(reason) => {
+          cancel.mutate(reason);
+        }}
+      />
     </>
   );
 }

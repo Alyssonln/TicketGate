@@ -13,6 +13,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.Action).HasMaxLength(64);
+        builder.Property(e => e.Detail).HasMaxLength(500);
         builder.HasIndex(e => new { e.SubjectId, e.At });
     }
 }

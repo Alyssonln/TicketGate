@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TicketGate.Application.Abstractions;
 using TicketGate.Application.Accounts;
 using TicketGate.Application.Admin;
+using TicketGate.Application.Cancellations;
 using TicketGate.Application.Catalog;
 using TicketGate.Application.Health;
 using TicketGate.Application.Images;
@@ -55,9 +56,19 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SettleRefundsCommand, RefundSweepResult>, SettleRefundsHandler>();
         services.AddScoped<ICommandHandler<ReceivePixWebhookCommand, Result>, ReceivePixWebhookHandler>();
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
+        services.AddScoped<TicketViews>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();
         services.AddScoped<ICommandHandler<SetTicketHolderCommand, Result<TicketView>>, SetTicketHolderHandler>();
         services.AddScoped<ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>>, RegenerateTicketQrHandler>();
+
+        services.AddScoped<TicketCancellation>();
+        services.AddScoped<CancellationRefusals>();
+        services.AddScoped<ICommandHandler<RequestTicketCancellationCommand, Result<TicketView>>, RequestTicketCancellationHandler>();
+        services.AddScoped<IQueryHandler<ListPendingCancellationsQuery, IReadOnlyList<PendingCancellation>>, ListPendingCancellationsHandler>();
+        services.AddScoped<ICommandHandler<ApproveCancellationCommand, Result>, ApproveCancellationHandler>();
+        services.AddScoped<ICommandHandler<RefuseCancellationCommand, Result>, RefuseCancellationHandler>();
+        services.AddScoped<ICommandHandler<CancelTicketCommand, Result>, CancelTicketHandler>();
+        services.AddScoped<ICommandHandler<RefuseStartedCancellationRequestsCommand, int>, RefuseStartedCancellationRequestsHandler>();
 
         return services;
     }

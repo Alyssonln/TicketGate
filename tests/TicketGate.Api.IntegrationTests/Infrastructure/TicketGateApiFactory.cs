@@ -53,6 +53,7 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
         // Tests run the sweep themselves, when the clock says so.
         builder.UseSetting("Orders:ExpirySweep:Enabled", "false");
         builder.UseSetting("Refunds:Sweep:Enabled", "false");
+        builder.UseSetting("Cancellations:Sweep:Enabled", "false");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

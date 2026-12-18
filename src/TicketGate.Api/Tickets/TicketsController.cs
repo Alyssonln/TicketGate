@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TicketGate.Api.Accounts;
 using TicketGate.Api.Http;
 using TicketGate.Application.Abstractions;
+using TicketGate.Application.Cancellations;
 using TicketGate.Application.Tickets;
 
 namespace TicketGate.Api.Tickets;
@@ -16,8 +17,31 @@ namespace TicketGate.Api.Tickets;
 public sealed class TicketsController(
     IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>> listMyTickets,
     ICommandHandler<SetTicketHolderCommand, Result<TicketView>> setHolder,
-    ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>> regenerateQr) : ControllerBase
+    ICommandHandler<RegenerateTicketQrCommand, Result<TicketView>> regenerateQr,
+    ICommandHandler<RequestTicketCancellationCommand, Result<TicketView>> requestCancellation) : ControllerBase
 {
+    /// <summary>
+    /// Asks to cancel the Ticket (Solicitação de Cancelamento), with an optional reason, until its Event starts. It waits
+    /// for an Administrator as CancellationRequested, without its QR; approved, its unit price comes back by Pix.
+    /// </summary>
+    /// <response code="400">The reason is longer than 500 characters.</response>
+    /// <response code="404">No Ticket of this Buyer has this id.</response>
+    /// <response code="409">The Event has started (EventStarted), or the Ticket is not Valid (TicketNotValid).</response>
+    [HttpPost("{id:guid}/cancellation", Name = "RequestTicketCancellation")]
+    [ProducesResponseType<TicketView>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<ActionResult<TicketView>> RequestCancellation(
+        Guid id, RequestTicketCancellationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await requestCancellation.HandleAsync(
+            new RequestTicketCancellationCommand(id, request.Reason), cancellationToken);
+        return result.IsSuccess ? result.Value : this.ToProblem(result.Failure!);
+    }
+
     /// <summary>
     /// The signed-in Buyer's Tickets, soonest Event first, one per unit bought. <c>qrCode</c> is what the Ticket's QR
     /// encodes, only while it is Valid; <c>holderCpf</c> is always masked.

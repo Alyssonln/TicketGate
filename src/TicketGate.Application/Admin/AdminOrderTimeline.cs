@@ -171,12 +171,14 @@ public sealed class GetAdminOrderHandler(
             names[actorId] = (await accounts.FindAsync(actorId, cancellationToken))?.Name ?? "Conta removida";
         }
 
-        return entries.Select(e => new TimelineEntry(e.At, TimelineKind.AdminAction, e.Action, names[e.ActorId]));
+        return entries.Select(e => new TimelineEntry(
+            e.At, TimelineKind.AdminAction, e.Detail is null ? e.Action : $"{e.Action}: {e.Detail}", names[e.ActorId]));
     }
 
     private static string RefundDetail(Refund refund) => refund.Reason switch
     {
         RefundReason.LatePix => $"{Brl(refund.Amount.Amount)}: o Pix chegou depois de o Pedido terminar",
+        RefundReason.TicketCancelled => $"{Brl(refund.Amount.Amount)}: preço de um Ingresso cancelado",
         _ => Brl(refund.Amount.Amount),
     };
 
