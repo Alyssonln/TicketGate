@@ -69,6 +69,16 @@ public interface IOrderRepository
     /// </summary>
     Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Orders still awaiting payment whose Reservation ended by <paramref name="now"/>, oldest first.</summary>
+    Task<IReadOnlyList<Order>> ListOverdueAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Orders still awaiting payment, past their Reservation at <paramref name="now"/>, that reserve units of any of
+    /// <paramref name="ticketTypeIds"/>: whose Reservations may have the Tickets another Buyer is asking for.
+    /// </summary>
+    Task<IReadOnlyList<Order>> ListOverdueReservingAsync(
+        IReadOnlyCollection<Guid> ticketTypeIds, DateTimeOffset now, int limit, CancellationToken cancellationToken);
+
     /// <summary>Awaiting payment → Expired, returning its stock, if it is past its expiry at <paramref name="now"/>.</summary>
     Task<bool> ExpireAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
 }

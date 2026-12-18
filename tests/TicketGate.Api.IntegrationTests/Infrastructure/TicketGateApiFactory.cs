@@ -50,6 +50,8 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:ticketgate", _connectionString);
         builder.UseSetting("PixGateway:WebhookSecret", PixWebhookSecret);
         builder.UseSetting("Tickets:TokenKey", "chave-dos-tokens-de-ingresso-de-teste");
+        // Tests run the sweep themselves, when the clock says so.
+        builder.UseSetting("Orders:ExpirySweep:Enabled", "false");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

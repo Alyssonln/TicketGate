@@ -104,6 +104,17 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
                     || t.Status == TicketStatus.CancellationRequested),
             cancellationToken);
 
+    public async Task<IReadOnlyList<Order>> ListOverdueAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken) =>
+        await Overdue(now).Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Order>> ListOverdueReservingAsync(
+        IReadOnlyCollection<Guid> ticketTypeIds, DateTimeOffset now, int limit, CancellationToken cancellationToken) =>
+        await Overdue(now)
+            .Where(o => o.Items.Any(i => ticketTypeIds.Contains(i.TicketTypeId)))
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
     public Task<bool> CancelAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken) =>
         EndAsync(orderId, OrderStatus.Cancelled, o => o.ExpiresAt > now, cancellationToken);
 
@@ -153,6 +164,10 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         });
 
     private IQueryable<Order> Orders() => db.Orders.AsNoTracking().Include(o => o.Items);
+
+    /// <summary>Awaiting payment past the Reservation's end (as <see cref="Order.IsExpiredAt"/>), oldest first.</summary>
+    private IQueryable<Order> Overdue(DateTimeOffset now) =>
+        Orders().Where(o => o.Status == OrderStatus.AwaitingPayment && o.ExpiresAt <= now).OrderBy(o => o.ExpiresAt);
 
     private async Task<IReadOnlyList<RemainingStock>> RemainingAsync(Order order, CancellationToken cancellationToken)
     {

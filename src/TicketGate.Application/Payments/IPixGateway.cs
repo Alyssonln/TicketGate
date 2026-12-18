@@ -10,6 +10,17 @@ public sealed record PixChargeRequest(string Txid, decimal Amount, TimeSpan Life
 /// <summary>A Charge as issued: the "copia e cola" (also what the QR encodes) and when it stops being payable.</summary>
 public sealed record PixCharge(string Txid, string PixCopiaECola, DateTimeOffset ExpiresAt);
 
+/// <summary>Where a Charge stands at the provider: <see cref="PixChargeStatus.Completed"/> once paid.</summary>
+public enum PixChargeStatus
+{
+    Active,
+    Completed,
+    Removed,
+}
+
+/// <summary>A Charge as the provider has it now, with the Pix that paid it (BACEN lists them under <c>pix</c>).</summary>
+public sealed record PixChargeState(string Txid, PixChargeStatus Status, IReadOnlyList<PixPayment> Payments);
+
 /// <summary>
 /// Port: the Pix provider. The platform talks to it only through this, so the Fake Pix Gateway can be swapped
 /// for a real one. Failures to reach it throw <see cref="PixGatewayUnavailableException"/>.
@@ -17,6 +28,9 @@ public sealed record PixCharge(string Txid, string PixCopiaECola, DateTimeOffset
 public interface IPixGateway
 {
     Task<PixCharge> CreateChargeAsync(PixChargeRequest request, CancellationToken cancellationToken);
+
+    /// <summary>The Charge as the provider has it now; null if it has none with this txid.</summary>
+    Task<PixChargeState?> GetChargeAsync(string txid, CancellationToken cancellationToken);
 
     /// <summary>Removes an unpaid Charge; one already paid or removed is left as it is.</summary>
     Task RemoveChargeAsync(string txid, CancellationToken cancellationToken);

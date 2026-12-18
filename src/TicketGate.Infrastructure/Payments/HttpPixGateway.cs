@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using TicketGate.Application.Payments;
 
@@ -27,7 +28,10 @@ public sealed class PixGatewayOptions
 internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions> options) : IPixGateway
 {
     private const string ApiKeyHeader = "X-Api-Key";
+    private const string Active = "ATIVA";
+    private const string Completed = "CONCLUIDA";
     private const string RemovedByReceiver = "REMOVIDA_PELO_USUARIO_RECEBEDOR";
+    private const string RemovedByPsp = "REMOVIDA_PELO_PSP";
 
     public async Task<PixCharge> CreateChargeAsync(PixChargeRequest request, CancellationToken cancellationToken)
     {
@@ -50,6 +54,44 @@ internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions
         return new PixCharge(cob.Txid, cob.PixCopiaECola, cob.Calendario.Criacao.AddSeconds(cob.Calendario.Expiracao));
     }
 
+    public async Task<PixChargeState?> GetChargeAsync(string txid, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, txid, content: null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new PixGatewayUnavailableException($"The Pix gateway did not return the Charge {txid} ({(int)response.StatusCode}).");
+        }
+
+        // An answer the platform cannot read is the provider failing, like no answer: the caller tries again later
+        // instead of choking on it every time.
+        try
+        {
+            var cob = await response.Content.ReadFromJsonAsync<CobState>(cancellationToken)
+                ?? throw new PixGatewayUnavailableException("The Pix gateway answered without a Charge.");
+            var status = cob.Status switch
+            {
+                Active => PixChargeStatus.Active,
+                Completed => PixChargeStatus.Completed,
+                RemovedByReceiver or RemovedByPsp => PixChargeStatus.Removed,
+                _ => throw new PixGatewayUnavailableException($"The Pix gateway gave the Charge {txid} an unknown status, {cob.Status}."),
+            };
+            return new PixChargeState(
+                cob.Txid,
+                status,
+                [.. (cob.Pix ?? []).Select(p => new PixPayment(
+                    p.EndToEndId, p.Txid, decimal.Parse(p.Valor, NumberStyles.Number, CultureInfo.InvariantCulture), p.Horario))]);
+        }
+        catch (Exception exception) when (exception is JsonException or FormatException or OverflowException)
+        {
+            throw new PixGatewayUnavailableException($"The Pix gateway's answer for the Charge {txid} could not be read.", exception);
+        }
+    }
+
     public async Task RemoveChargeAsync(string txid, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(
@@ -63,7 +105,7 @@ internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions
     }
 
     private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string txid, HttpContent content, CancellationToken cancellationToken)
+        HttpMethod method, string txid, HttpContent? content, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(method, new Uri($"cob/{txid}", UriKind.Relative)) { Content = content };
         message.Headers.Add(ApiKeyHeader, options.Value.ApiKey);
@@ -94,4 +136,8 @@ internal sealed class HttpPixGateway(HttpClient http, IOptions<PixGatewayOptions
     private sealed record Cob(string Txid, CobIssued Calendario, string PixCopiaECola);
 
     private sealed record CobIssued(DateTimeOffset Criacao, int Expiracao);
+
+    private sealed record CobState(string Txid, string Status, IReadOnlyList<CobPix>? Pix);
+
+    private sealed record CobPix(string EndToEndId, string Txid, string Valor, DateTimeOffset Horario);
 }

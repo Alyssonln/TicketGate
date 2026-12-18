@@ -365,6 +365,10 @@ namespace TicketGate.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EventId");
 
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_Orders_ExpiresAt_AwaitingPayment")
+                        .HasFilter("\"Status\" = 'AwaitingPayment'");
+
                     b.HasIndex("BuyerId", "EventId")
                         .IsUnique()
                         .HasDatabaseName("IX_Orders_BuyerId_EventId_AwaitingPayment")

@@ -18,6 +18,7 @@ builder.AddServiceDefaults();
 builder.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddOptions<OrderOptions>().BindConfiguration(OrderOptions.Section);
+builder.Services.AddHostedService<ExpirySweepWorker>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();

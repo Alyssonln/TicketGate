@@ -15,6 +15,8 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
     public const string UniqueCode = "IX_Orders_Code";
 
+    public const string AwaitingPaymentByExpiry = "IX_Orders_ExpiresAt_AwaitingPayment";
+
     public void Configure(EntityTypeBuilder<Order> builder)
     {
         builder.ToTable("Orders");
@@ -29,6 +31,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsUnique()
             .HasFilter("\"Status\" = 'AwaitingPayment'")
             .HasDatabaseName(OneAwaitingPaymentPerEvent);
+
+        // The expiry sweep looks for Orders awaiting payment past their Reservation.
+        builder.HasIndex(o => o.ExpiresAt)
+            .HasFilter("\"Status\" = 'AwaitingPayment'")
+            .HasDatabaseName(AwaitingPaymentByExpiry);
 
         builder.Property(o => o.IdempotencyKey).HasMaxLength(100);
         builder.HasIndex(o => new { o.BuyerId, o.IdempotencyKey })

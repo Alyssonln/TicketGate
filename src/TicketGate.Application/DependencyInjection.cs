@@ -43,6 +43,9 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<CancelOrderCommand, Result<OrderDetails>>, CancelOrderHandler>();
 
         services.AddScoped<DomainEventDispatcher>();
+        services.AddScoped<PixPayments>();
+        services.AddScoped<OverdueOrderSettlement>();
+        services.AddScoped<ICommandHandler<ExpireOverdueOrdersCommand, ExpirySweepResult>, ExpireOverdueOrdersHandler>();
         services.AddScoped<ICommandHandler<ReceivePixWebhookCommand, Result>, ReceivePixWebhookHandler>();
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();

@@ -25,12 +25,16 @@ public sealed partial class PlaceOrderHandler(
     IOrderRepository orders,
     IEventRepository events,
     IPixGateway pixGateway,
+    OverdueOrderSettlement overdue,
     ICurrentUser currentUser,
     TimeProvider clock,
     IOptions<OrderOptions> options,
     ILogger<PlaceOrderHandler> logger) : ICommandHandler<PlaceOrderCommand, Result<PlacedOrder>>
 {
     private const int CodeAttempts = 5;
+
+    /// <summary>Overdue Orders one request settles to free stock: each one asks the Pix provider.</summary>
+    private const int OverdueOrdersPerRequest = 10;
 
     public async Task<Result<PlacedOrder>> HandleAsync(PlaceOrderCommand command, CancellationToken cancellationToken)
     {
@@ -60,8 +64,16 @@ public sealed partial class PlaceOrderHandler(
                 return await ExistingAsync(pending, cancellationToken);
             }
 
-            // Expired but not yet recorded: record it now, which frees its stock and makes room for a new Order.
-            await orders.ExpireAsync(pending.Id, now, cancellationToken);
+            // Overdue but not yet settled: settle it now. Expired, it frees its stock and makes room for a new Order;
+            // paid after all, it is what the Buyer gets back (not a second Charge). If the provider cannot be asked, it
+            // cannot issue a new Charge either.
+            switch (await overdue.SettleAsync(pending, cancellationToken))
+            {
+                case OverdueOutcome.Postponed:
+                    return OrderFailures.PaymentUnavailable;
+                case OverdueOutcome.Paid:
+                    return await ExistingAsync((await orders.FindAsync(pending.Id, cancellationToken))!, cancellationToken);
+            }
         }
 
         if (CheckCanPlace(@event, command, now) is { } refused)
@@ -80,8 +92,10 @@ public sealed partial class PlaceOrderHandler(
             .Select(i => new OrderItemRequest(@event.TicketTypes.Single(t => t.Id == i.TicketTypeId), i.Quantity))
             .ToList();
         var settings = options.Value;
+        var freedOverdue = false;
+        var attempts = CodeAttempts;
 
-        for (var attempt = 1; attempt <= CodeAttempts; attempt++)
+        for (var attempt = 1; attempt <= attempts; attempt++)
         {
             var order = Order.Place(
                 buyerId, @event, items, OrderCode.New(), command.IdempotencyKey, now,
@@ -92,6 +106,20 @@ public sealed partial class PlaceOrderHandler(
                 case PlacementOutcome.Placed:
                     return await IssueChargeAsync(order, @event, now, cancellationToken);
                 case PlacementOutcome.OutOfStock outOfStock:
+                    // A Reservation that ended keeps its stock until its Order is settled: settle them, then try once more.
+                    if (!freedOverdue)
+                    {
+                        freedOverdue = true;
+                        switch (await FreeOverdueAsync(items, cancellationToken))
+                        {
+                            case FreedStock.Some:
+                                attempts++; // Trying again is not for a code: it must not use one of their attempts.
+                                continue;
+                            case FreedStock.ProviderUnavailable:
+                                return OrderFailures.PaymentUnavailable;
+                        }
+                    }
+
                     return OrderFailures.StockUnavailable(outOfStock.Remaining);
                 case PlacementOutcome.PendingExists:
                 case PlacementOutcome.DuplicateRequest:
@@ -111,6 +139,37 @@ public sealed partial class PlaceOrderHandler(
         }
 
         throw new InvalidOperationException($"No free Order code after {CodeAttempts} attempts.");
+    }
+
+    private enum FreedStock
+    {
+        None,
+        Some,
+        ProviderUnavailable,
+    }
+
+    /// <summary>
+    /// Settles up to <see cref="OverdueOrdersPerRequest"/> overdue Orders reserving these Ticket Types (the oldest;
+    /// the sweep takes care of the rest), stopping if the Pix provider cannot be asked.
+    /// </summary>
+    private async Task<FreedStock> FreeOverdueAsync(IReadOnlyList<OrderItemRequest> items, CancellationToken cancellationToken)
+    {
+        var reserving = await orders.ListOverdueReservingAsync(
+            [.. items.Select(i => i.TicketType.Id)], clock.GetUtcNow(), OverdueOrdersPerRequest, cancellationToken);
+        var freed = FreedStock.None;
+        foreach (var order in reserving)
+        {
+            switch (await overdue.SettleAsync(order, cancellationToken))
+            {
+                case OverdueOutcome.Expired:
+                    freed = FreedStock.Some;
+                    break;
+                case OverdueOutcome.Postponed:
+                    return freed == FreedStock.Some ? freed : FreedStock.ProviderUnavailable;
+            }
+        }
+
+        return freed;
     }
 
     /// <summary>

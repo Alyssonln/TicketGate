@@ -65,6 +65,49 @@ public sealed class PlatformAdapterTests(GatewayFixture fixture) : GatewayTest(f
     }
 
     [Fact]
+    public async Task The_platform_asks_for_an_unpaid_charge_and_finds_it_active_without_pix()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+
+        var charge = await Adapter().GetChargeAsync(Txid, TestContext.Current.CancellationToken);
+
+        charge!.Status.ShouldBe(PixChargeStatus.Active);
+        charge.Payments.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_platform_asks_for_a_paid_charge_and_gets_its_pix_even_without_a_webhook()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+        var paid = await Gateway.CreateClient().PostAsync(
+            new Uri($"/simulador/cob/{Txid}/pagar", UriKind.Relative), null, TestContext.Current.CancellationToken);
+        var pix = (await paid.Content.ReadFromJsonAsync<PixBody>(TestContext.Current.CancellationToken))!;
+
+        var charge = await Adapter().GetChargeAsync(Txid, TestContext.Current.CancellationToken);
+
+        charge!.Status.ShouldBe(PixChargeStatus.Completed);
+        charge.Payments.ShouldBe([new PixPayment(pix.EndToEndId, Txid, 37m, pix.Horario)]);
+    }
+
+    [Fact]
+    public async Task The_platform_asks_for_a_removed_charge_and_finds_it_removed()
+    {
+        await Adapter().CreateChargeAsync(
+            new PixChargeRequest(Txid, 37m, TimeSpan.FromMinutes(15), "Pedido"), TestContext.Current.CancellationToken);
+        await Adapter().RemoveChargeAsync(Txid, TestContext.Current.CancellationToken);
+
+        (await Adapter().GetChargeAsync(Txid, TestContext.Current.CancellationToken))!.Status.ShouldBe(PixChargeStatus.Removed);
+    }
+
+    [Fact]
+    public async Task The_platform_asks_for_a_charge_the_gateway_never_issued_and_gets_none()
+    {
+        (await Adapter().GetChargeAsync(Txid, TestContext.Current.CancellationToken)).ShouldBeNull();
+    }
+
+    [Fact]
     public async Task With_a_wrong_api_key_the_gateway_is_unavailable_to_the_platform()
     {
         var adapter = Adapter(apiKey: "chave-errada");
