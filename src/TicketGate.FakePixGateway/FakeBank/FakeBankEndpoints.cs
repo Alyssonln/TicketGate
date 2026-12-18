@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TicketGate.FakePixGateway.Charges;
@@ -21,6 +22,9 @@ internal static class FakeBankEndpoints
     private const string Alphanumerics = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
     private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>Escapes what is markup, but keeps accented letters as they are (the default encodes all non-ASCII).</summary>
+    private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
 
     public static void MapFakeBank(this IEndpointRouteBuilder app)
     {
@@ -145,7 +149,7 @@ internal static class FakeBankEndpoints
 
     private static string Body(Charge charge, FakePixOptions options, DateTimeOffset now)
     {
-        var html = HtmlEncoder.Default;
+        var html = Html;
         var amount = $"R$ {charge.Amount.ToString("N2", Brazil)}";
         var request = charge.PayerRequest is { } text ? $"<p class=\"request\">{html.Encode(text)}</p>" : "";
 
@@ -214,7 +218,7 @@ internal static class FakeBankEndpoints
 
         return $$"""
             {{chaos}}
-            <button id="pay" type="button">{{HtmlEncoder.Default.Encode(label)}}</button>
+            <button id="pay" type="button">{{Html.Encode(label)}}</button>
             <p id="outcome" role="status"></p>
             <script>
               document.getElementById('pay').addEventListener('click', async (event) => {
@@ -238,7 +242,7 @@ internal static class FakeBankEndpoints
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>{{HtmlEncoder.Default.Encode(title)}}</title>
+          <title>{{Html.Encode(title)}}</title>
           <style>
             body { font-family: system-ui, sans-serif; background: #f4f4f5; color: #18181b; margin: 0; }
             main { max-width: 22rem; margin: 3rem auto; background: #fff; border-radius: 12px; padding: 1.5rem;
@@ -259,7 +263,7 @@ internal static class FakeBankEndpoints
         </head>
         <body>
           <main>
-            <h1>🏦 {{HtmlEncoder.Default.Encode(title)}}</h1>
+            <h1>🏦 {{Html.Encode(title)}}</h1>
             {{body}}
           </main>
         </body>
