@@ -176,15 +176,17 @@ public sealed class ExpirySweepTests(PostgresApi fixture) : PostgresApiTest(fixt
     }
 
 
-    [Fact]
-    public async Task Ordering_again_after_an_overdue_order_that_was_paid_brings_back_the_paid_order()
+    [Theory]
+    [InlineData(15)] // The Charge expired; the Reservation has its margin left.
+    [InlineData(17)]
+    public async Task Ordering_again_after_an_overdue_order_that_was_paid_brings_back_the_paid_order(int minutesLater)
     {
         var @event = await Catalog.AddEventAsync(ticketTypes: [("Pista", 180m, 100)]);
         var buyer = await BuyerSession.SignUpAsync(Api);
         var paid = await buyer.PlacedAsync(@event, 2);
         var pix = PixWebhooks.PixFor(paid, Api.Clock.GetUtcNow().AddMinutes(5));
         Api.PixGateway.PayWithoutWebhook(pix.Txid, pix.EndToEndId, pix.Horario);
-        Api.Clock.Advance(TimeSpan.FromMinutes(17));
+        Api.Clock.Advance(TimeSpan.FromMinutes(minutesLater));
 
         var response = await buyer.PlaceAsync(@event, 2);
 
