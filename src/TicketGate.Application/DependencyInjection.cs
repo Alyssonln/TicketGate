@@ -4,6 +4,7 @@ using TicketGate.Application.Accounts;
 using TicketGate.Application.Admin;
 using TicketGate.Application.Cancellations;
 using TicketGate.Application.Catalog;
+using TicketGate.Application.Demo;
 using TicketGate.Application.Emails;
 using TicketGate.Application.Health;
 using TicketGate.Application.Images;
@@ -62,11 +63,18 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
 
         services.AddScoped<BuyerEmails>();
-        services.AddScoped<IDomainEventHandler<OrderPlaced>, EmailWhenOrderPlaced>();
-        services.AddScoped<IDomainEventHandler<OrderPaid>, EmailWhenOrderPaid>();
-        services.AddScoped<IDomainEventHandler<OrderExpired>, EmailWhenOrderExpired>();
-        services.AddScoped<IDomainEventHandler<RefundCompleted>, EmailWhenRefundCompleted>();
-        services.AddScoped<IDomainEventHandler<CancellationRequestDecided>, EmailWhenCancellationDecided>();
+        // The e-mail handlers, also by their own type: the demo queues a history's e-mails through them.
+        services.AddEmailHandler<OrderPlaced, EmailWhenOrderPlaced>();
+        services.AddEmailHandler<OrderPaid, EmailWhenOrderPaid>();
+        services.AddEmailHandler<OrderExpired, EmailWhenOrderExpired>();
+        services.AddEmailHandler<RefundCompleted, EmailWhenRefundCompleted>();
+        services.AddEmailHandler<CancellationRequestDecided, EmailWhenCancellationDecided>();
+
+        services.AddScoped<DemoEmails>();
+        services.AddScoped<IQueryHandler<GetDemoSettingsQuery, DemoSettings>, GetDemoSettingsHandler>();
+        services.AddScoped<ICommandHandler<StartDemoVisitorCommand, Result<Account>>, StartDemoVisitorHandler>();
+        services.AddScoped<ICommandHandler<SignInAsDemoAdministratorCommand, Result<Account>>, SignInAsDemoAdministratorHandler>();
+        services.AddScoped<IQueryHandler<ListDemoInboxQuery, Result<DemoEmail[]>>, ListDemoInboxHandler>();
         services.AddScoped<ICommandHandler<SendPendingEmailsCommand, EmailDeliveryResult>, SendPendingEmailsHandler>();
         services.AddScoped<TicketViews>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();
@@ -84,5 +92,13 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<RefuseStartedCancellationRequestsCommand, int>, RefuseStartedCancellationRequestsHandler>();
 
         return services;
+    }
+
+    private static void AddEmailHandler<TEvent, THandler>(this IServiceCollection services)
+        where TEvent : TicketGate.Domain.IDomainEvent
+        where THandler : class, IDomainEventHandler<TEvent>
+    {
+        services.AddScoped<THandler>();
+        services.AddScoped<IDomainEventHandler<TEvent>>(provider => provider.GetRequiredService<THandler>());
     }
 }

@@ -53,6 +53,7 @@ public sealed class PostgresApi : IAsyncLifetime
         Factory.PixGateway.Reset();
         Factory.EmailSender.Reset();
         Factory.EmailTemplatesFail = false;
+        Factory.DemoMode = false;
     }
 
     /// <summary>Returns null while the schema has no tables yet: Respawn refuses to run on an empty schema.</summary>

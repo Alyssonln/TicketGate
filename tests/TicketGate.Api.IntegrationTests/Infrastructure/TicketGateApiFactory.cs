@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.Options;
+using TicketGate.Application.Demo;
 using TicketGate.Application.Emails;
 using TicketGate.Application.Payments;
 
@@ -17,6 +19,9 @@ namespace TicketGate.Api.IntegrationTests.Infrastructure;
 public class TicketGateApiFactory : WebApplicationFactory<Program>
 {
     public static readonly DateTimeOffset InitialTime = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Where the demo says the Fake Bank is.</summary>
+    public const string FakeBankUrl = "https://banco-simulado.test/";
 
     /// <summary>The key the Pix provider signs its webhooks with.</summary>
     public const string PixWebhookSecret = "segredo-do-webhook-de-teste";
@@ -46,6 +51,9 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
     /// <summary>The mail server the outbox is delivered to: a double the tests inspect and control.</summary>
     public EmailSenderDouble EmailSender { get; } = new();
 
+    /// <summary>DemoMode, as the API reads it now: off unless a test turns it on.</summary>
+    public bool DemoMode { get; set; }
+
     /// <summary>While true, every e-mail template fails to render.</summary>
     public bool EmailTemplatesFail { get; set; }
 
@@ -61,6 +69,7 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Orders:ExpirySweep:Enabled", "false");
         builder.UseSetting("Refunds:Sweep:Enabled", "false");
         builder.UseSetting("Cancellations:Sweep:Enabled", "false");
+        builder.UseSetting("Emails:Delivery:Enabled", "false");
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);
@@ -78,6 +87,7 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
             PixGateway.Clock = clock;
             services.AddSingleton<IPixGateway>(PixGateway);
             services.AddSingleton<IEmailSender>(EmailSender);
+            services.AddSingleton<IOptions<DemoOptions>>(new CurrentDemoOptions(this));
             // The real templates, behind a switch that makes them fail.
             var templates = services.Single(d => d.ServiceType == typeof(IEmailRenderer));
             services.Remove(templates);
@@ -86,6 +96,17 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
             // Hashing passwords at full strength makes signing up hundreds of Buyers slow; nothing here tests it.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
         });
+    }
+
+    /// <summary>The API's DemoMode: whatever <see cref="DemoMode"/> is now, with the seeded Administrator as the demo's.</summary>
+    private sealed class CurrentDemoOptions(TicketGateApiFactory factory) : IOptions<DemoOptions>
+    {
+        public DemoOptions Value => new()
+        {
+            Enabled = factory.DemoMode,
+            FakeBankUrl = new Uri(FakeBankUrl),
+            AdminEmail = Admin.AdminArrangement.AdminEmail,
+        };
     }
 
     /// <summary>The API's TimeProvider: whatever <see cref="Clock"/> is now.</summary>

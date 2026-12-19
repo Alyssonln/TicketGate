@@ -85,6 +85,12 @@ internal sealed class IdentityAccountService(
         return user is null ? null : await ToAccountAsync(user);
     }
 
+    public async Task<Account?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(email);
+        return user is null ? null : await ToAccountAsync(user);
+    }
+
     private async Task<Account> ToAccountAsync(ApplicationUser user) =>
         new(user.Id, user.Name, user.Email!, [.. (await users.GetRolesAsync(user)).Order(StringComparer.Ordinal)]);
 

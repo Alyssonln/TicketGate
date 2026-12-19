@@ -83,6 +83,13 @@ internal sealed class EventRepository(TicketGateDbContext db) : IEventRepository
     public Task<Event?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         db.Events.Include(e => e.TicketTypes).SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<Event>> ListPublishedWithTicketTypesAsync(CancellationToken cancellationToken) =>
+        await db.Events
+            .AsNoTracking()
+            .Include(e => e.TicketTypes)
+            .Where(e => e.Status == EventStatus.Published)
+            .ToListAsync(cancellationToken);
+
     public void Add(Event newEvent) => db.Events.Add(newEvent);
 
     public async Task<int?> SetTicketTypeCapacityAsync(Guid ticketTypeId, int capacity, CancellationToken cancellationToken)

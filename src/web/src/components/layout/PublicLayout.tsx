@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { useLogout } from '../../api/generated/account/account';
 import { categoryList } from '../../features/catalog/categories';
+import { DemoBanner } from '../../features/demo/DemoBanner';
+import { useDemo } from '../../features/demo/demo';
 import { isAdmin, useSession } from '../../features/account/session';
 import { SystemStatus } from '../../features/health/SystemStatus';
 import { Button } from '../ui/button';
@@ -20,6 +22,7 @@ function SessionMenu() {
   const logout = useLogout();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const demo = useDemo();
 
   if (session.isPending) {
     return null;
@@ -50,6 +53,11 @@ function SessionMenu() {
       <Link to="/meus-ingressos" className="hidden hover:underline sm:inline">
         Meus ingressos
       </Link>
+      {demo && (
+        <Link to="/emails-recebidos" className="hidden hover:underline sm:inline">
+          E-mails (demo)
+        </Link>
+      )}
       <span className="hidden md:inline">Olá, {session.account.name.split(' ')[0]}</span>
       <Button variant="outline" size="sm" onClick={() => void signOut()}>
         Sair
@@ -62,6 +70,7 @@ function SessionMenu() {
 export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
+      <DemoBanner />
       <header className="sticky top-0 z-30 border-b-2 border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
           <Link to="/" aria-label="TicketGate, página inicial">

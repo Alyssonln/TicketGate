@@ -39,6 +39,8 @@ var migrations = builder.AddDotnetProject("migrations", "../TicketGate.Migration
     .WithEnvironment("Seed__Demo", "true")
     .WithEnvironment("Seed__Admin__Email", "admin@ticketgate.local")
     .WithEnvironment("Seed__Admin__Password", adminPassword)
+    // The demo's Tickets get their QR tokens from the same key as the API's (an Administrator can scan them).
+    .WithEnvironment("Tickets__TokenKey", ticketTokenKey)
     .WaitFor(database);
 
 // Mailpit catches every e-mail the API sends in development; its inbox opens from the dashboard (endpoint "http").
@@ -55,6 +57,10 @@ var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.cspr
     .WithEnvironment("PixGateway__ApiKey", fakePixApiKey)
     .WithEnvironment("PixGateway__WebhookSecret", pixWebhookSecret)
     .WithEnvironment("Tickets__TokenKey", ticketTokenKey)
+    // DemoMode: one-click entries, the in-app inbox, the "Simular pagamento" button pointing at the Fake Bank.
+    .WithEnvironment("Demo__Enabled", demoMode)
+    .WithEnvironment("Demo__FakeBankUrl", fakePixGateway.GetEndpoint("http"))
+    .WithEnvironment("Demo__AdminEmail", "admin@ticketgate.local")
     // The e-mail outbox is delivered (on in Development) to Mailpit over SMTP (MailKit).
     .WithEnvironment("Emails__Smtp__Host", smtp.Property(EndpointProperty.Host))
     .WithEnvironment("Emails__Smtp__Port", smtp.Property(EndpointProperty.Port))

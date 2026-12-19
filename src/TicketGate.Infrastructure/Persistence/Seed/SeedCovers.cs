@@ -5,11 +5,45 @@ using System.Text;
 namespace TicketGate.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Cover images for the sample Events: a vertical gradient between two colours of the visual identity, drawn as a
-/// PNG on the fly so the repository carries no binary files. The demo seed may bring real pictures later.
+/// Cover images for the demo's Events: the photo embedded for it (Covers/, credited in Covers/CREDITS.md), or else a
+/// vertical gradient between two colours of the visual identity, drawn as a PNG on the fly.
 /// </summary>
 internal static class SeedCovers
 {
+    /// <summary>Each seeded Event's photo, by its name.</summary>
+    private static readonly Dictionary<string, string> Photos = new(StringComparer.Ordinal)
+    {
+        ["Festival Aurora"] = "festival-aurora.jpg",
+        ["Noite de Jazz no Rio Negro"] = "noite-de-jazz.jpg",
+        ["Clássico do Nordeste"] = "classico-do-nordeste.jpg",
+        ["Riso Solto"] = "riso-solto.jpg",
+        ["Rock na Praça"] = "rock-na-praca.jpg",
+        ["Maratona do Acre"] = "maratona-do-acre.jpg",
+        ["Comédia na Orla"] = "comedia-na-orla.jpg",
+        ["Sunset Eletrônico"] = "sunset-eletronico.jpg",
+        ["Vôlei de Praia: Etapa Floripa"] = "volei-de-praia.jpg",
+        ["Concerto de Fim de Ano"] = "concerto-de-fim-de-ano.jpg",
+        ["Festival de Carimbó"] = "festival-de-carimbo.jpg",
+        ["Histórias de Pescador"] = "historias-de-pescador.jpg",
+    };
+
+    /// <summary>The cover of the seeded Event <paramref name="eventName"/>: its photo, or the <paramref name="index"/>-th gradient.</summary>
+    public static (string ContentType, byte[] Bytes) For(string eventName, int index)
+    {
+        if (Photos.TryGetValue(eventName, out var file)
+            && typeof(SeedCovers).Assembly.GetManifestResourceStream($"covers/{file}") is { } stream)
+        {
+            using (stream)
+            {
+                using var bytes = new MemoryStream();
+                stream.CopyTo(bytes);
+                return ("image/jpeg", bytes.ToArray());
+            }
+        }
+
+        return ("image/png", Gradient(index));
+    }
+
     public const int Width = 960;
     public const int Height = 540;
 
