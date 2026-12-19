@@ -5,6 +5,8 @@ export * from './admin-events/admin-events';
 export * from './admin-orders/admin-orders';
 export * from './admin-tickets/admin-tickets';
 export * from './antiforgery/antiforgery';
+export * from './demo/demo';
+export * from './demo-account/demo-account';
 export * from './events/events';
 export * from './health/health';
 export * from './images/images';

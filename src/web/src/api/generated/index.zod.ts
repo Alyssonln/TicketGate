@@ -5,6 +5,8 @@ export * from './admin-events/admin-events.zod';
 export * from './admin-orders/admin-orders.zod';
 export * from './admin-tickets/admin-tickets.zod';
 export * from './antiforgery/antiforgery.zod';
+export * from './demo/demo.zod';
+export * from './demo-account/demo-account.zod';
 export * from './events/events.zod';
 export * from './health/health.zod';
 export * from './images/images.zod';

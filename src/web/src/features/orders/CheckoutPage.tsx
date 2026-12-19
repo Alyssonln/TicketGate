@@ -9,6 +9,7 @@ import { formatBrl, formatEventDate, formatEventTime } from '../catalog/format';
 import { okBody } from '../catalog/responses';
 import { subscribeToOrderChanges } from './orderChanges';
 import { orderPollInterval } from './polling';
+import { fakeBankPaymentUrl, useDemo } from '../demo/demo';
 
 /** The time now, ticking every second. */
 function useNow(): number {
@@ -168,6 +169,7 @@ function ChargePanel({
 }) {
   const [copied, setCopied] = useState(false);
   const pix = order.charge?.pixCopiaECola;
+  const demo = useDemo();
 
   return (
     <>
@@ -213,6 +215,22 @@ function ChargePanel({
         <p role="alert" className="mt-6">
           O Pix deste pedido não está disponível agora. Atualize a página em instantes.
         </p>
+      )}
+      {pix && demo?.fakeBankUrl && (
+        <div className="mt-6 rounded-card border-2 border-dashed border-border p-4">
+          <p className="text-sm">
+            Na demonstração, pague pelo Banco Simulado: ele faz o papel do app do seu banco.
+          </p>
+          <Button asChild variant="accent" className="mt-3">
+            <a
+              href={fakeBankPaymentUrl(demo.fakeBankUrl, order.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Simular pagamento (demo)
+            </a>
+          </Button>
+        </div>
       )}
       <Button variant="ghost" className="mt-6" onClick={onGiveUp} disabled={givingUp}>
         Desistir do pedido

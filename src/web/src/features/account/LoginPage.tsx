@@ -6,6 +6,8 @@ import * as z from 'zod';
 import { useLogin } from '../../api/generated/account/account';
 import { LoginBody } from '../../api/generated/account/account.zod';
 import { Button } from '../../components/ui/button';
+import { DemoEntries } from '../demo/DemoBanner';
+import { useDemo } from '../demo/demo';
 import { AccountCard } from './AccountCard';
 import { FormField } from './FormField';
 import { safeReturnPath, useRefreshSession } from './session';
@@ -38,6 +40,7 @@ export function LoginPage() {
   const refreshSession = useRefreshSession();
   const login = useLogin();
   const [refusal, setRefusal] = useState<string | null>(null);
+  const demo = useDemo();
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginForm),
     defaultValues: { email: '', password: '' },
@@ -58,6 +61,17 @@ export function LoginPage() {
 
   return (
     <AccountCard title="Entrar" highlight="Entrar">
+      {demo && (
+        <section
+          aria-label="Entrar na demonstração"
+          className="mt-6 rounded-card border-2 border-dashed border-border p-4"
+        >
+          <p className="text-sm font-semibold">Só quer conhecer? Entre com um clique, sem cadastro:</p>
+          <div className="mt-3">
+            <DemoEntries />
+          </div>
+        </section>
+      )}
       <form noValidate onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">
         {refusal && (
           <p

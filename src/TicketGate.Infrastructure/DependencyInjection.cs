@@ -16,7 +16,9 @@ using TicketGate.Infrastructure.Admin;
 using TicketGate.Infrastructure.Auditing;
 using TicketGate.Infrastructure.Cancellations;
 using TicketGate.Infrastructure.Catalog;
+using TicketGate.Application.Demo;
 using TicketGate.Application.Emails;
+using TicketGate.Infrastructure.Demo;
 using TicketGate.Infrastructure.Emails;
 using TicketGate.Infrastructure.Health;
 using TicketGate.Infrastructure.Identity;
@@ -76,6 +78,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<ITicketTokens, HmacTicketTokens>();
 
         builder.Services.AddScoped<IEmailOutbox, EmailOutbox>();
+        builder.Services.AddScoped<IDemoStore, DemoStore>();
         builder.Services.AddSingleton<IEmailRenderer, RazorEmailRenderer>();
         builder.Services.AddOptions<SmtpOptions>().BindConfiguration(SmtpOptions.Section);
         builder.Services.AddSingleton<IEmailSender, MailKitEmailSender>();

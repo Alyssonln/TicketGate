@@ -9,6 +9,7 @@ import { AdminOrdersPage } from './AdminOrdersPage';
 import { EventEditorPage } from './EventEditorPage';
 import { EventSalesPage } from './EventSalesPage';
 import { TicketSearchPage } from './TicketSearchPage';
+import { DemoBanner } from '../demo/DemoBanner';
 
 const navItem = (isActive: boolean) =>
   cn('block rounded-button px-3 py-2 hover:bg-accent', isActive && 'bg-accent font-medium');
@@ -48,6 +49,7 @@ export function AdminArea() {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner />
         <header className="flex h-14 items-center gap-4 border-b border-border px-6 text-sm">
           <span className="font-semibold md:hidden">TicketGate · Admin</span>
           <nav aria-label="Painel (celular)" className="flex gap-3 md:hidden">

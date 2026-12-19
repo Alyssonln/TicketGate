@@ -8,6 +8,7 @@ import { RequireAuth } from './features/account/RequireAuth';
 import { SessionExpiryWatcher } from './features/account/SessionExpiryWatcher';
 import { EventPage } from './features/catalog/EventPage';
 import { HomePage } from './features/catalog/HomePage';
+import { DemoInboxPage } from './features/demo/DemoInboxPage';
 import { CheckoutPage } from './features/orders/CheckoutPage';
 import { MyTicketsPage } from './features/tickets/MyTicketsPage';
 
@@ -35,6 +36,7 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route path="meus-ingressos" element={<MyTicketsPage />} />
             <Route path="pedidos/:id" element={<CheckoutPage />} />
+            <Route path="emails-recebidos" element={<DemoInboxPage />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Route>

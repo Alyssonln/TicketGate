@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.2" />
+    <PackageReference Include="Bogus" Version="35.6.5" />
     <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
@@ -19,6 +20,11 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The demo's cover photos (Unsplash; see Covers/CREDITS.md), seeded from the assembly itself. -->
+    <EmbeddedResource Include="Persistence\Seed\Covers\*.jpg" LogicalName="covers/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

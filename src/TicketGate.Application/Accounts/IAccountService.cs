@@ -23,4 +23,6 @@ public interface IAccountService
     Task SignOutAsync();
 
     Task<Account?> FindAsync(Guid accountId, CancellationToken cancellationToken);
+
+    Task<Account?> FindByEmailAsync(string email, CancellationToken cancellationToken);
 }

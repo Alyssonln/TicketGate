@@ -677,6 +677,153 @@
         }
       }
     },
+    "/api/account/demo/visitor": {
+      "post": {
+        "tags": [
+          "DemoAccount"
+        ],
+        "summary": "\"Experimentar como Comprador\": creates a Visitante of your own, already with Tickets, a Check-in, cancellations\nand e-mails, and signs it in. Deleted in the daily reset.",
+        "operationId": "StartDemoVisitor",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This is not the demo.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address; try again in a minute.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/demo/admin": {
+      "post": {
+        "tags": [
+          "DemoAccount"
+        ],
+        "summary": "\"Entrar como Administrador\": signs in the demo's shared Administrator.",
+        "operationId": "SignInAsDemoAdministrator",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This is not the demo (or it has no Administrator).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts from this address; try again in a minute.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo": {
+      "get": {
+        "tags": [
+          "Demo"
+        ],
+        "summary": "Whether this is the demo (DemoMode), and where the Fake Bank pays a Charge.",
+        "operationId": "GetDemoSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/emails": {
+      "get": {
+        "tags": [
+          "Demo"
+        ],
+        "summary": "\"E-mails recebidos (demo)\": the e-mails queued for the signed-in Buyer, newest first, as rendered (the demo\nsends none).",
+        "operationId": "ListDemoInbox",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DemoEmail"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "This is not the demo.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events": {
       "get": {
         "tags": [
@@ -2840,6 +2987,75 @@
           }
         }
       },
+      "DemoEmail": {
+        "required": [
+          "id",
+          "kind",
+          "to",
+          "subject",
+          "html",
+          "queuedAt",
+          "sentAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EmailKind"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "DemoSettings": {
+        "required": [
+          "enabled",
+          "fakeBankUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "fakeBankUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
+          }
+        }
+      },
+      "EmailKind": {
+        "enum": [
+          "OrderPlaced",
+          "OrderPaid",
+          "OrderExpired",
+          "RefundCompleted",
+          "CancellationDecided"
+        ]
+      },
       "EventCategory": {
         "enum": [
           "Shows",
@@ -4012,6 +4228,12 @@
     },
     {
       "name": "Health"
+    },
+    {
+      "name": "DemoAccount"
+    },
+    {
+      "name": "Demo"
     },
     {
       "name": "Events"
