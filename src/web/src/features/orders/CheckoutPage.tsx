@@ -25,9 +25,12 @@ function useNow(): number {
   return now;
 }
 
-/** Whole seconds left until `until` at `now`; 0 once it passed. */
+/**
+ * Seconds left until `until` at `now`, rounded up: 0 only once it passed. Rounded down, the page would call the
+ * Reservation over up to a second early, and choosing again would bring back the Order still awaiting payment.
+ */
 const secondsUntil = (until: string | undefined, now: number) =>
-  until ? Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000)) : 0;
+  until ? Math.max(0, Math.ceil((new Date(until).getTime() - now) / 1000)) : 0;
 
 const mmss = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;

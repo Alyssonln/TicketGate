@@ -27,6 +27,32 @@ describe('the checkout', () => {
     expect(screen.getByRole('list', { name: 'Como pagar' })).toBeInTheDocument();
   });
 
+  it('says the reservation is over only once the charge has expired, not in its last second', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      serveSession(aBuyer());
+      const order = anOrder();
+      const expiresAt = Date.now() + 400;
+      serveOrders({
+        ...order,
+        charge: { pixCopiaECola: aPixCopiaECola, expiresAt: new Date(expiresAt).toISOString() },
+      });
+      openCheckout();
+
+      expect(await screen.findByRole('status', { name: 'Reserva' })).toHaveTextContent(
+        'Seus ingressos estão reservados por 00:01',
+      );
+
+      vi.setSystemTime(expiresAt);
+
+      expect(
+        await screen.findByRole('heading', { name: 'O tempo da reserva acabou' }, { timeout: 3000 }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('copies the pix copia e cola', async () => {
     const user = userEvent.setup();
     serveSession(aBuyer());
