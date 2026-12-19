@@ -30,6 +30,8 @@ public enum RefundReason
 /// </summary>
 public sealed class Refund
 {
+    private readonly List<IDomainEvent> _domainEvents = [];
+
     private Refund()
     {
         EndToEndId = null!;
@@ -54,12 +56,32 @@ public sealed class Refund
     /// <summary>When the provider gave it back, once it is <see cref="RefundStatus.Completed"/>.</summary>
     public DateTimeOffset? CompletedAt { get; private set; }
 
+    /// <summary>What happened to it since it was loaded, for the dispatcher to hand on.</summary>
+    public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
+
     /// <summary>Its id at the Pix provider (BACEN's Devolução id): its own id in hex, 32 characters.</summary>
     public string ProviderId => Id.ToString("N");
 
     /// <summary>The id of the Refund with this provider id (<see cref="ProviderId"/> read back); null if none could.</summary>
     public static Guid? IdFromProviderId(string providerId) =>
         Guid.TryParseExact(providerId, "N", out var id) ? id : null;
+
+    /// <summary>
+    /// The provider gave it back at <paramref name="completedAt"/>: Completed, and <see cref="RefundCompleted"/> is
+    /// raised. Only a requested Refund completes; the database applies the same rule as a conditional UPDATE, so a
+    /// webhook and a sweep reporting it at once complete it once.
+    /// </summary>
+    public void Complete(DateTimeOffset completedAt)
+    {
+        if (Status != RefundStatus.Requested)
+        {
+            throw new DomainException($"Refund {Id} is {Status}; only a requested Refund completes.");
+        }
+
+        Status = RefundStatus.Completed;
+        CompletedAt = completedAt;
+        _domainEvents.Add(new RefundCompleted(this));
+    }
 
     /// <summary>Gives back <paramref name="amount"/> reais of a Pix that arrived for <paramref name="order"/> after it ended.</summary>
     public static Refund OfLatePix(Order order, string endToEndId, decimal amount, DateTimeOffset now)

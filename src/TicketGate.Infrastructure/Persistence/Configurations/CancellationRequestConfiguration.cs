@@ -16,6 +16,7 @@ internal sealed class CancellationRequestConfiguration : IEntityTypeConfiguratio
         builder.ToTable("CancellationRequests");
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Ignore(r => r.DomainEvents);
 
         builder.Property(r => r.Reason).HasMaxLength(CancellationRequest.MaxReasonLength);
         builder.Property(r => r.RefusalReason).HasMaxLength(CancellationRequest.MaxReasonLength);

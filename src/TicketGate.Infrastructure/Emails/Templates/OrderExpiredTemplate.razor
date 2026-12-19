@@ -1,0 +1,15 @@
+<EmailLayout Title="@($"Pedido {Email.OrderCode} expirado")" BuyerName="@Email.BuyerName" MyTicketsUrl="@Email.MyTicketsUrl"
+             ActionUrl="@Email.EventUrl" ActionText="Ver o evento">
+    <p style="margin:0 0 16px;">
+        O pagamento do pedido <strong>@Email.OrderCode</strong>, para <strong>@Email.Event.Name</strong>,
+        não chegou a tempo. A reserva expirou e os ingressos voltaram à venda.
+    </p>
+    <p style="margin:0;">
+        Se ainda quiser ir, faça um novo pedido. Se você pagou depois do prazo, o valor é devolvido
+        automaticamente ao seu Pix, e avisamos quando a devolução for concluída.
+    </p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public OrderExpiredEmail Email { get; set; } = default!;
+}

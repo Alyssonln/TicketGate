@@ -16,6 +16,8 @@ using TicketGate.Infrastructure.Admin;
 using TicketGate.Infrastructure.Auditing;
 using TicketGate.Infrastructure.Cancellations;
 using TicketGate.Infrastructure.Catalog;
+using TicketGate.Application.Emails;
+using TicketGate.Infrastructure.Emails;
 using TicketGate.Infrastructure.Health;
 using TicketGate.Infrastructure.Identity;
 using TicketGate.Infrastructure.Images;
@@ -72,6 +74,11 @@ public static class DependencyInjection
         builder.Services.AddScoped<IPixWebhookReader, HmacPixWebhookReader>();
         builder.Services.AddOptions<TicketOptions>().BindConfiguration(TicketOptions.Section);
         builder.Services.AddSingleton<ITicketTokens, HmacTicketTokens>();
+
+        builder.Services.AddScoped<IEmailOutbox, EmailOutbox>();
+        builder.Services.AddSingleton<IEmailRenderer, RazorEmailRenderer>();
+        builder.Services.AddOptions<SmtpOptions>().BindConfiguration(SmtpOptions.Section);
+        builder.Services.AddSingleton<IEmailSender, MailKitEmailSender>();
 
         // The Pix provider over HTTP. With Aspire, BaseUrl is the service name and service discovery resolves it.
         builder.Services.AddOptions<PixGatewayOptions>().BindConfiguration(PixGatewayOptions.Section);

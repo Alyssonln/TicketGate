@@ -41,6 +41,12 @@ var migrations = builder.AddDotnetProject("migrations", "../TicketGate.Migration
     .WithEnvironment("Seed__Admin__Password", adminPassword)
     .WaitFor(database);
 
+// Mailpit catches every e-mail the API sends in development; its inbox opens from the dashboard (endpoint "http").
+var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.28")
+    .WithHttpEndpoint(targetPort: 8025, name: "http")
+    .WithEndpoint(targetPort: 1025, name: "smtp", scheme: "tcp");
+var smtp = mailpit.GetEndpoint("smtp");
+
 var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.csproj")
     .WithReference(database)
     // The Pix provider: found by service discovery, authenticated with the shared API key.
@@ -49,6 +55,10 @@ var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.cspr
     .WithEnvironment("PixGateway__ApiKey", fakePixApiKey)
     .WithEnvironment("PixGateway__WebhookSecret", pixWebhookSecret)
     .WithEnvironment("Tickets__TokenKey", ticketTokenKey)
+    // The e-mail outbox is delivered (on in Development) to Mailpit over SMTP (MailKit).
+    .WithEnvironment("Emails__Smtp__Host", smtp.Property(EndpointProperty.Host))
+    .WithEnvironment("Emails__Smtp__Port", smtp.Property(EndpointProperty.Port))
+    .WaitFor(mailpit)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
@@ -62,6 +72,9 @@ var web = builder.AddViteApp("web", "../web")
     .WithPnpm()
     .WithReference(api)
     .WaitFor(api);
+
+// The links in the e-mails ("Meus ingressos", the checkout) go to the SPA.
+api.WithEnvironment("Emails__AppUrl", web.GetEndpoint("http"));
 
 // In production the API itself serves the built SPA from wwwroot: one origin there too.
 api.PublishWithContainerFiles(web, "wwwroot");

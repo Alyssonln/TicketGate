@@ -1,0 +1,30 @@
+<EmailLayout Title="@(Email.Approved ? "Cancelamento aprovado" : "Cancelamento recusado")" BuyerName="@Email.BuyerName"
+             MyTicketsUrl="@Email.MyTicketsUrl">
+    @if (Email.Approved)
+    {
+        <p style="margin:0 0 16px;">
+            Seu pedido de cancelamento do ingresso <strong>@Email.TicketTypeName</strong> do pedido
+            <strong>@Email.OrderCode</strong>, para <strong>@Email.Event.Name</strong>, foi aprovado.
+            O ingresso foi cancelado e não vale mais para a entrada.
+        </p>
+        <p style="margin:0;">
+            A devolução de <strong>@EmailFormat.Brl(Email.RefundAmount)</strong> ao seu Pix já foi pedida;
+            avisamos por e-mail quando ela for concluída.
+        </p>
+    }
+    else
+    {
+        <p style="margin:0 0 16px;">
+            Seu pedido de cancelamento do ingresso <strong>@Email.TicketTypeName</strong> do pedido
+            <strong>@Email.OrderCode</strong>, para <strong>@Email.Event.Name</strong>, foi recusado.
+        </p>
+        <p style="margin:0 0 16px;">Motivo: @Email.RefusalReason</p>
+        <p style="margin:0;">
+            O ingresso continua válido para @EmailFormat.EventStart(Email.Event), em @EmailFormat.Place(Email.Event).
+        </p>
+    }
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public CancellationDecidedEmail Email { get; set; } = default!;
+}

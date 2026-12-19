@@ -1,0 +1,14 @@
+<EmailLayout Title="@($"Pedido {Email.OrderCode} criado")" BuyerName="@Email.BuyerName" MyTicketsUrl="@Email.MyTicketsUrl"
+             ActionUrl="@Email.OrderUrl" ActionText="Pagar com Pix">
+    <p style="margin:0 0 16px;">
+        Recebemos seu pedido <strong>@Email.OrderCode</strong> e seus ingressos estão reservados.
+        Pague o Pix até <strong>@EmailFormat.BrasiliaTime(Email.PayBy)</strong> para garanti-los;
+        depois disso a reserva expira e os ingressos voltam à venda.
+    </p>
+    <OrderSummary Event="@Email.Event" Items="@Email.Items" Total="@Email.Total" />
+    <p style="margin:0;">Assim que o pagamento for confirmado, avisamos você por e-mail.</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public OrderPlacedEmail Email { get; set; } = default!;
+}

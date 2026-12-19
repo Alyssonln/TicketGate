@@ -18,6 +18,8 @@ public sealed class CancellationRequest
 {
     public const int MaxReasonLength = 500;
 
+    private readonly List<IDomainEvent> _domainEvents = [];
+
     private CancellationRequest()
     {
     }
@@ -41,6 +43,9 @@ public sealed class CancellationRequest
     /// <summary>Why it was refused, told to the Buyer.</summary>
     public string? RefusalReason { get; private set; }
 
+    /// <summary>What happened to it since it was loaded, for the dispatcher to hand on.</summary>
+    public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
+
     internal static CancellationRequest For(Ticket ticket, string? reason, DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(now),
@@ -53,18 +58,22 @@ public sealed class CancellationRequest
         RequestedAt = now,
     };
 
-    /// <summary>An Administrator approves it: its Ticket is cancelled and its unit price given back.</summary>
+    /// <summary>
+    /// An Administrator approves it: its Ticket is cancelled and its unit price given back. Raises
+    /// <see cref="CancellationRequestDecided"/>, dispatched once the database records the decision.
+    /// </summary>
     public void Approve(Guid administratorId, DateTimeOffset now)
     {
         EnsurePending();
         Status = CancellationRequestStatus.Approved;
         DecidedBy = administratorId;
         DecidedAt = now;
+        _domainEvents.Add(new CancellationRequestDecided(this));
     }
 
     /// <summary>
     /// Refused, with a reason the Buyer reads: by an Administrator, or (<paramref name="administratorId"/> null) by
-    /// the Event starting. Its Ticket is Valid again.
+    /// the Event starting. Its Ticket is Valid again. Raises <see cref="CancellationRequestDecided"/>.
     /// </summary>
     public void Refuse(Guid? administratorId, string reason, DateTimeOffset now)
     {
@@ -73,6 +82,7 @@ public sealed class CancellationRequest
         Status = CancellationRequestStatus.Refused;
         DecidedBy = administratorId;
         DecidedAt = now;
+        _domainEvents.Add(new CancellationRequestDecided(this));
     }
 
     internal static string? Trimmed(string? text, string what)

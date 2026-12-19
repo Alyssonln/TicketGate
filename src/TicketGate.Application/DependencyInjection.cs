@@ -4,6 +4,7 @@ using TicketGate.Application.Accounts;
 using TicketGate.Application.Admin;
 using TicketGate.Application.Cancellations;
 using TicketGate.Application.Catalog;
+using TicketGate.Application.Emails;
 using TicketGate.Application.Health;
 using TicketGate.Application.Images;
 using TicketGate.Application.Orders;
@@ -11,6 +12,8 @@ using TicketGate.Application.Payments;
 using TicketGate.Application.Refunds;
 using TicketGate.Application.Tickets;
 using TicketGate.Domain.Orders;
+using TicketGate.Domain.Refunds;
+using TicketGate.Domain.Tickets;
 
 namespace TicketGate.Application;
 
@@ -57,6 +60,14 @@ public static class DependencyInjection
         services.AddScoped<ICommandHandler<SettleRefundsCommand, RefundSweepResult>, SettleRefundsHandler>();
         services.AddScoped<ICommandHandler<ReceivePixWebhookCommand, Result>, ReceivePixWebhookHandler>();
         services.AddScoped<IDomainEventHandler<OrderPaid>, IssueTicketsWhenOrderPaid>();
+
+        services.AddScoped<BuyerEmails>();
+        services.AddScoped<IDomainEventHandler<OrderPlaced>, EmailWhenOrderPlaced>();
+        services.AddScoped<IDomainEventHandler<OrderPaid>, EmailWhenOrderPaid>();
+        services.AddScoped<IDomainEventHandler<OrderExpired>, EmailWhenOrderExpired>();
+        services.AddScoped<IDomainEventHandler<RefundCompleted>, EmailWhenRefundCompleted>();
+        services.AddScoped<IDomainEventHandler<CancellationRequestDecided>, EmailWhenCancellationDecided>();
+        services.AddScoped<ICommandHandler<SendPendingEmailsCommand, EmailDeliveryResult>, SendPendingEmailsHandler>();
         services.AddScoped<TicketViews>();
         services.AddScoped<IQueryHandler<ListMyTicketsQuery, IReadOnlyList<TicketView>>, ListMyTicketsHandler>();
         services.AddScoped<ICommandHandler<SetTicketHolderCommand, Result<TicketView>>, SetTicketHolderHandler>();

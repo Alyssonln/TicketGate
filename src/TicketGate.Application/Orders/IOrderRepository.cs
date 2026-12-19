@@ -39,8 +39,11 @@ public interface IOrderRepository
     /// </summary>
     Task<PlacementOutcome> PlaceAsync(Order order, CancellationToken cancellationToken);
 
-    /// <summary>Keeps the Charge attached to the Order, with the Reservation's end that follows from it.</summary>
-    Task SaveChargeAsync(Order order, CancellationToken cancellationToken);
+    /// <summary>
+    /// Keeps the Charge attached to the Order, with the Reservation's end that follows from it, if the Order is still
+    /// awaiting payment; false when it is not (the Buyer gave it up meanwhile).
+    /// </summary>
+    Task<bool> SaveChargeAsync(Order order, CancellationToken cancellationToken);
 
     Task<Order?> FindAsync(Guid orderId, CancellationToken cancellationToken);
 
