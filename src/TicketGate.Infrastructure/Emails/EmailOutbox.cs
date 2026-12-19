@@ -25,11 +25,20 @@ internal sealed class EmailOutbox(TicketGateDbContext db) : IEmailOutbox
             .Take(limit)
             .ToListAsync(cancellationToken);
 
-    public async Task<bool> ClaimAsync(
-        Guid emailId, DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken cancellationToken) =>
-        await db.OutgoingEmails
-            .Where(e => e.Id == emailId && e.SentAt == null && e.NextAttemptAt != null && e.NextAttemptAt <= now)
-            .ExecuteUpdateAsync(update => update.SetProperty(e => e.NextAttemptAt, leaseUntil), cancellationToken) == 1;
+    public async Task<int?> ClaimAsync(
+        Guid emailId, DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken cancellationToken)
+    {
+        // One statement claims it and reads its count as of the claim (not as listed, which may be stale). Not composed
+        // any further, so EF sends it as written (an UPDATE cannot be a subquery).
+        var claimed = await db.Database.SqlQuery<int>(
+                $"""
+                 UPDATE "OutboxEmails" SET "NextAttemptAt" = {leaseUntil}
+                 WHERE "Id" = {emailId} AND "SentAt" IS NULL AND "NextAttemptAt" IS NOT NULL AND "NextAttemptAt" <= {now}
+                 RETURNING "FailedAttempts" AS "Value"
+                 """)
+            .ToListAsync(cancellationToken);
+        return claimed.Count == 1 ? claimed[0] : null;
+    }
 
     public Task MarkSentAsync(Guid emailId, DateTimeOffset sentAt, CancellationToken cancellationToken) =>
         db.OutgoingEmails
@@ -38,13 +47,18 @@ internal sealed class EmailOutbox(TicketGateDbContext db) : IEmailOutbox
                 update => update.SetProperty(e => e.SentAt, sentAt).SetProperty(e => e.NextAttemptAt, (DateTimeOffset?)null),
                 cancellationToken);
 
-    public Task MarkFailedAsync(Guid emailId, string failure, DateTimeOffset? nextAttemptAt, CancellationToken cancellationToken)
+    public Task MarkFailedAsync(
+        Guid emailId,
+        DateTimeOffset claimedUntil,
+        string failure,
+        DateTimeOffset? nextAttemptAt,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(failure);
 
         var kept = failure.Length > MaxErrorLength ? failure[..MaxErrorLength] : failure;
         return db.OutgoingEmails
-            .Where(e => e.Id == emailId && e.SentAt == null)
+            .Where(e => e.Id == emailId && e.SentAt == null && e.NextAttemptAt == claimedUntil)
             .ExecuteUpdateAsync(
                 update => update
                     .SetProperty(e => e.FailedAttempts, e => e.FailedAttempts + 1)

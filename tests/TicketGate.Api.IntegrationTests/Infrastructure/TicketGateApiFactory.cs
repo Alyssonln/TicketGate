@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using TicketGate.Application.Emails;
 using TicketGate.Application.Payments;
 
 namespace TicketGate.Api.IntegrationTests.Infrastructure;
@@ -42,6 +43,12 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
     /// <summary>The Pix provider the API talks to: a double the tests inspect and control.</summary>
     public PixGatewayDouble PixGateway { get; } = new();
 
+    /// <summary>The mail server the outbox is delivered to: a double the tests inspect and control.</summary>
+    public EmailSenderDouble EmailSender { get; } = new();
+
+    /// <summary>While true, every e-mail template fails to render.</summary>
+    public bool EmailTemplatesFail { get; set; }
+
     /// <summary>Optional directory served as the API's web root (where the built SPA lives in production).</summary>
     public string? WebRoot { get; init; }
 
@@ -70,6 +77,12 @@ public class TicketGateApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(clock);
             PixGateway.Clock = clock;
             services.AddSingleton<IPixGateway>(PixGateway);
+            services.AddSingleton<IEmailSender>(EmailSender);
+            // The real templates, behind a switch that makes them fail.
+            var templates = services.Single(d => d.ServiceType == typeof(IEmailRenderer));
+            services.Remove(templates);
+            services.AddSingleton<IEmailRenderer>(provider => new FailableEmailRenderer(
+                (IEmailRenderer)ActivatorUtilities.CreateInstance(provider, templates.ImplementationType!), this));
             // Hashing passwords at full strength makes signing up hundreds of Buyers slow; nothing here tests it.
             services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1);
         });

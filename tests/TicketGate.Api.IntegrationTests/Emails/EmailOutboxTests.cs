@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using TicketGate.Api.IntegrationTests.Admin;
 using TicketGate.Api.IntegrationTests.Catalog;
@@ -209,17 +208,5 @@ public sealed class EmailOutboxTests(PostgresApi fixture) : PostgresApiTest(fixt
             .HandleAsync(new ExpireOverdueOrdersCommand(), TestContext.Current.CancellationToken);
     }
 
-    /// <summary>What the outbox holds for this Buyer, oldest first.</summary>
-    private async Task<IReadOnlyList<OutgoingEmail>> OutboxAsync(BuyerSession buyer)
-    {
-        var me = await buyer.Browser.GetAsync("/api/me");
-        me.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var id = (await me.Content.ReadFromJsonAsync<MeBody>(TestContext.Current.CancellationToken))!.Id;
-
-        await using var scope = Api.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IEmailOutbox>()
-            .ListForRecipientAsync(id, TestContext.Current.CancellationToken);
-    }
-
-    private sealed record MeBody(Guid Id);
+    private Task<IReadOnlyList<OutgoingEmail>> OutboxAsync(BuyerSession buyer) => new EmailArrangement(Api).OutboxAsync(buyer);
 }

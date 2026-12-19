@@ -19,6 +19,7 @@ Ver [Onde a demo pública roda e como o CI/CD publica?](https://github.com/Alyss
 - **Expiração:** a lógica é um caso de uso único. Em produção, ele roda num Job a cada 5 min; no dev, num `BackgroundService`. O estoque de uma Reserva expirada pode levar até ~5 min a mais para voltar, e por isso leituras e ações tratam o Pedido vencido como expirado sem esperar a varredura.
 - **Webhooks:** as retentativas do Gateway Pix Simulado só acontecem enquanto ele está acordado. A reconciliação antes de expirar (`GET /cob/{txid}`) é a rede de segurança.
 - **Devoluções:** a varredura de Devoluções (caso de uso, como a expiração) pede de novo ao Gateway as que ele não recebeu e conclui as que ele já devolveu sem o webhook chegar (`GET /pix/{e2eid}/devolucao/{id}`).
+- **E-mails:** o outbox é gravado na transação do fato de negócio e entregue por um caso de uso (`SendPendingEmails`) que, no dev, um `BackgroundService` roda a cada poucos segundos rumo ao Mailpit. A demo pública não envia nada (`Emails:Delivery:Enabled` desligado): as mensagens ficam no outbox, sem envio, e é dali que a página "E-mails recebidos (demo)" as lê. Se um provedor de e-mail real entrar um dia, o envio vira mais um Job agendado, como as varreduras.
 - **Partida a frio:** leva alguns segundos na primeira visita, e a SPA mostra uma tela de "carregando".
 - **Imagens:** ficam em `bytea` atrás de `IImageStorage`. Trocar para Blob Storage depois é só trocar a implementação.
 - **Cotas:** as cotas gratuitas mudam com o tempo. Reconfirme os valores antes de cada mudança relevante de carga.

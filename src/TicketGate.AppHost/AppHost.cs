@@ -55,8 +55,7 @@ var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.cspr
     .WithEnvironment("PixGateway__ApiKey", fakePixApiKey)
     .WithEnvironment("PixGateway__WebhookSecret", pixWebhookSecret)
     .WithEnvironment("Tickets__TokenKey", ticketTokenKey)
-    // The e-mail outbox is delivered to Mailpit over SMTP (MailKit).
-    .WithEnvironment("Emails__Delivery__Enabled", "true")
+    // The e-mail outbox is delivered (on in Development) to Mailpit over SMTP (MailKit).
     .WithEnvironment("Emails__Smtp__Host", smtp.Property(EndpointProperty.Host))
     .WithEnvironment("Emails__Smtp__Port", smtp.Property(EndpointProperty.Port))
     .WaitFor(mailpit)

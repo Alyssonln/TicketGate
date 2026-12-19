@@ -26,6 +26,12 @@ public sealed partial class SendPendingEmailsHandler(
     /// <summary>How long a claimed message is left to its sender before another may try it (a sender that died).</summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// How long one delivery may take before it counts as failed: well inside <see cref="Lease"/>, so no other sender
+    /// claims a message while it is still being sent.
+    /// </summary>
+    public static readonly TimeSpan SendTimeout = TimeSpan.FromMinutes(1);
+
     public async Task<EmailDeliveryResult> HandleAsync(SendPendingEmailsCommand command, CancellationToken cancellationToken)
     {
         var (sent, failed) = (0, 0);
@@ -34,24 +40,28 @@ public sealed partial class SendPendingEmailsHandler(
         foreach (var email in await outbox.ListDueAsync(clock.GetUtcNow(), BatchSize, cancellationToken))
         {
             var now = clock.GetUtcNow();
-            if (!await outbox.ClaimAsync(email.Id, now, now + Lease, cancellationToken))
+            var leaseUntil = WholeMicroseconds(now + Lease);
+            if (await outbox.ClaimAsync(email.Id, now, leaseUntil, cancellationToken) is not { } failedBefore)
             {
                 continue;
             }
 
             try
             {
-                await sender.SendAsync(email, cancellationToken);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(SendTimeout);
+                await sender.SendAsync(email, timeout.Token);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            // Anything but the API shutting down is a failed attempt, a send that timed out included.
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 failed++;
-                var attempts = email.FailedAttempts + 1;
+                var attempts = failedBefore + 1;
                 DateTimeOffset? next = attempts >= settings.MaxAttempts
                     ? null
                     : clock.GetUtcNow() + settings.FirstRetryDelay * Math.Pow(2, attempts - 1);
                 LogFailed(logger, exception, email.Id, email.Kind, attempts, next);
-                await outbox.MarkFailedAsync(email.Id, exception.Message, next, CancellationToken.None);
+                await outbox.MarkFailedAsync(email.Id, leaseUntil, exception.Message, next, CancellationToken.None);
                 continue;
             }
 
@@ -61,6 +71,10 @@ public sealed partial class SendPendingEmailsHandler(
 
         return new EmailDeliveryResult(sent, failed);
     }
+
+    /// <summary>PostgreSQL keeps microseconds: the lease is compared as stored, so it is cut to what is stored.</summary>
+    private static DateTimeOffset WholeMicroseconds(DateTimeOffset at) =>
+        new(at.Ticks - (at.Ticks % (TimeSpan.TicksPerMillisecond / 1000)), at.Offset);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "E-mail {EmailId} ({Kind}) could not be sent (attempt {Attempt}); next attempt at {NextAttemptAt} (none: given up)")]
     private static partial void LogFailed(

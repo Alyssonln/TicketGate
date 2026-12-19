@@ -1,4 +1,5 @@
 using TicketGate.Domain.Refunds;
+using TicketGate.Domain.Tickets;
 
 namespace TicketGate.Application.Emails;
 
@@ -67,8 +68,9 @@ public sealed record RefundCompletedEmail(
 }
 
 /// <summary>
-/// A Solicitação de Cancelamento was decided. Approved: the Ticket is cancelled and <see cref="RefundAmount"/> is on
-/// its way back. Refused: the Ticket is valid again, and <see cref="RefusalReason"/> says why.
+/// A Solicitação de Cancelamento was decided (<see cref="Decision"/>). Approved: the Ticket is cancelled and
+/// <see cref="RefundAmount"/> is on its way back. Refused: the Ticket is valid again, and <see cref="RefusalReason"/>
+/// says why.
 /// </summary>
 public sealed record CancellationDecidedEmail(
     string BuyerName,
@@ -76,10 +78,12 @@ public sealed record CancellationDecidedEmail(
     string OrderCode,
     EmailEvent Event,
     string TicketTypeName,
-    bool Approved,
+    CancellationRequestStatus Decision,
     string? RefusalReason,
     decimal RefundAmount) : EmailContent(BuyerName, MyTicketsUrl)
 {
+    public bool Approved => Decision == CancellationRequestStatus.Approved;
+
     public override string Subject => Approved
         ? $"Cancelamento aprovado: ingresso do pedido {OrderCode}"
         : $"Cancelamento recusado: ingresso do pedido {OrderCode}";
