@@ -91,6 +91,12 @@ public sealed partial class PixPayments(
 
         // Too late to pay it. Still awaiting payment, its Reservation ended before this Pix: it expires now.
         var expired = order.Status == OrderStatus.AwaitingPayment && await orders.ExpireAsync(order.Id, now, cancellationToken);
+        if (expired)
+        {
+            order.Expire(now);
+            await domainEvents.DispatchAsync(order.DomainEvents, cancellationToken);
+        }
+
         var refund = Refund.OfLatePix(order, pix.EndToEndId, pix.Amount, now);
         refunds.Add(refund);
         await unitOfWork.SaveChangesAsync(cancellationToken);

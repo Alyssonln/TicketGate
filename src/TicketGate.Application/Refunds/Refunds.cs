@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TicketGate.Application.Abstractions;
 using TicketGate.Application.Orders;
 using TicketGate.Application.Payments;
 using TicketGate.Domain.Refunds;
@@ -37,6 +38,8 @@ public interface IRefundRepository
 public sealed partial class RefundRequests(
     IRefundRepository refunds,
     IPixGateway pixGateway,
+    DomainEventDispatcher domainEvents,
+    IUnitOfWork unitOfWork,
     IOrderNotifier notifier,
     TimeProvider clock,
     ILogger<RefundRequests> logger)
@@ -70,7 +73,7 @@ public sealed partial class RefundRequests(
 
         var changed = state.Status switch
         {
-            PixRefundStatus.Completed => await refunds.CompleteAsync(refund.Id, state.CompletedAt ?? clock.GetUtcNow(), cancellationToken),
+            PixRefundStatus.Completed => await CompleteAsync(refund.Id, state.CompletedAt ?? clock.GetUtcNow(), cancellationToken),
             PixRefundStatus.Refused => await refunds.FailAsync(refund.Id, cancellationToken),
             _ => false,
         };
@@ -86,6 +89,28 @@ public sealed partial class RefundRequests(
 
         return changed;
     }
+
+    /// <summary>
+    /// Requested → Completed and <see cref="RefundCompleted"/> dispatched (the Buyer's e-mail), in one transaction;
+    /// false if it was no longer requested.
+    /// </summary>
+    private Task<bool> CompleteAsync(Guid refundId, DateTimeOffset completedAt, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync(
+            async token =>
+            {
+                // Read inside the work: a replayed transaction starts from what the database says.
+                if (await refunds.FindAsync(refundId, token) is not { } refund
+                    || !await refunds.CompleteAsync(refundId, completedAt, token))
+                {
+                    return false;
+                }
+
+                refund.Complete(completedAt);
+                await domainEvents.DispatchAsync(refund.DomainEvents, token);
+                await unitOfWork.SaveChangesAsync(token);
+                return true;
+            },
+            cancellationToken);
 
     /// <summary>The provider says it gave the Refund back: Completed, once however often it says so.</summary>
     public async Task CompleteAsync(PixRefundNotice notice, CancellationToken cancellationToken)

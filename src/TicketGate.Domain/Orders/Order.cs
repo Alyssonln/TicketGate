@@ -155,6 +155,28 @@ public sealed class Order
         _domainEvents.Add(new OrderPaid(this));
     }
 
+    /// <summary>
+    /// Its Reservation ended at or before <paramref name="now"/> without payment: the Order is Expired and
+    /// <see cref="OrderExpired"/> is raised. The database applies the same rule as a conditional UPDATE, which is what
+    /// settles a race with a payment, the Buyer giving up or another sweep.
+    /// </summary>
+    public void Expire(DateTimeOffset now)
+    {
+        if (Status != OrderStatus.AwaitingPayment)
+        {
+            throw new DomainException($"Order {Code} is {Status}; only an Order awaiting payment expires.");
+        }
+
+        if (!IsExpiredAt(now))
+        {
+            throw new DomainException($"The Reservation of Order {Code} has not ended yet.");
+        }
+
+        Status = OrderStatus.Expired;
+        EndedAt = now;
+        _domainEvents.Add(new OrderExpired(this));
+    }
+
     /// <summary>Awaiting payment past its expiry, the Order is expired even before anything records it.</summary>
     public bool IsExpiredAt(DateTimeOffset now) => now >= ExpiresAt;
 
@@ -164,7 +186,8 @@ public sealed class Order
 
     /// <summary>
     /// Keeps the Charge the Gateway issued for this Order (one per Order; it is never issued again). The Reservation
-    /// ends <paramref name="reservationMargin"/> after the Charge, by the Gateway's own account of when that is.
+    /// ends <paramref name="reservationMargin"/> after the Charge, by the Gateway's own account of when that is. The
+    /// Order is then placed for good, and <see cref="OrderPlaced"/> is raised.
     /// </summary>
     public void AttachCharge(
         string pixCopiaECola, DateTimeOffset expiresAt, TimeSpan reservationMargin, DateTimeOffset issuedAt)
@@ -178,6 +201,7 @@ public sealed class Order
         ChargeIssuedAt = issuedAt;
         ChargeExpiresAt = expiresAt;
         ExpiresAt = expiresAt + reservationMargin;
+        _domainEvents.Add(new OrderPlaced(this));
     }
 }
 

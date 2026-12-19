@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TicketGate.Application.Auditing;
+using TicketGate.Application.Emails;
 using TicketGate.Domain.Events;
 using TicketGate.Domain.Orders;
 using TicketGate.Domain.Refunds;
@@ -29,6 +30,8 @@ public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> op
     public DbSet<CancellationRequest> CancellationRequests => Set<CancellationRequest>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
 
     internal DbSet<ImageRecord> Images => Set<ImageRecord>();
 

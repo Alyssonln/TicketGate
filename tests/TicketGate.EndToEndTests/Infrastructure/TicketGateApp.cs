@@ -44,7 +44,9 @@ public sealed class TicketGateApp : IAsyncLifetime
 
         builder.CreateResourceBuilder<Aspire.Hosting.Dotnet.DotnetProjectResource>("api")
             .WithEnvironment("Orders__ChargeLifetime", ChargeLifetime.ToString("c"))
-            .WithEnvironment("Orders__ReservationMargin", TimeSpan.Zero.ToString("c"));
+            .WithEnvironment("Orders__ReservationMargin", TimeSpan.Zero.ToString("c"))
+            // The e-mails link to the SPA, which is not running here: any address will do in place of its endpoint.
+            .WithEnvironment("Emails__AppUrl", "http://localhost/");
 
         _app = await builder.BuildAsync(timeout.Token);
         await _app.StartAsync(timeout.Token);

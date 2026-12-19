@@ -31,6 +31,8 @@ public sealed partial class OverdueOrderSettlement(
     IOrderRepository orders,
     IPixGateway pixGateway,
     PixPayments payments,
+    DomainEventDispatcher domainEvents,
+    IUnitOfWork unitOfWork,
     IOrderNotifier notifier,
     TimeProvider clock,
     ILogger<OverdueOrderSettlement> logger)
@@ -65,7 +67,24 @@ public sealed partial class OverdueOrderSettlement(
             }
         }
 
-        if (!await orders.ExpireAsync(order.Id, clock.GetUtcNow(), cancellationToken))
+        var expired = await unitOfWork.InTransactionAsync(
+            async token =>
+            {
+                // Read inside the work: a replayed transaction starts from what the database says.
+                var now = clock.GetUtcNow();
+                var current = await orders.FindAsync(order.Id, token);
+                if (current is null || !await orders.ExpireAsync(order.Id, now, token))
+                {
+                    return false;
+                }
+
+                current.Expire(now);
+                await domainEvents.DispatchAsync(current.DomainEvents, token);
+                await unitOfWork.SaveChangesAsync(token);
+                return true;
+            },
+            cancellationToken);
+        if (!expired)
         {
             return OverdueOutcome.AlreadyEnded;
         }

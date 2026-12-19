@@ -96,6 +96,7 @@ public sealed record ApproveCancellationCommand(Guid RequestId);
 public sealed class ApproveCancellationHandler(
     ICancellationRepository cancellations,
     TicketCancellation cancellation,
+    DomainEventDispatcher domainEvents,
     ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<ApproveCancellationCommand, Result>
 {
@@ -125,7 +126,17 @@ public sealed class ApproveCancellationHandler(
             request.TicketId,
             TicketStatus.CancellationRequested,
             new AuditEntry(Guid.CreateVersion7(now), now, adminId, AuditActions.CancellationApproved, request.TicketId),
-            decide: token => cancellations.DecideAsync(request, token),
+            decide: async token =>
+            {
+                if (!await cancellations.DecideAsync(request, token))
+                {
+                    return false;
+                }
+
+                // The Buyer's e-mail, saved with the rest of the cancellation.
+                await domainEvents.DispatchAsync(request.DomainEvents, token);
+                return true;
+            },
             cancellationToken);
         return cancelled ? Result.Success() : Result.Fail(CancellationFailures.AlreadyDecided);
     }
@@ -247,12 +258,13 @@ public sealed class RefuseStartedCancellationRequestsHandler(
 
 /// <summary>
 /// Records a refusal in one transaction: the request decided (the conditional UPDATE that settles two decisions at
-/// once), its Ticket Valid again, and the Administrator's action, when an Administrator refused it.
+/// once), its Ticket Valid again, the Buyer's e-mail, and the Administrator's action, when an Administrator refused it.
 /// </summary>
 public sealed partial class CancellationRefusals(
     ICancellationRepository cancellations,
     ITicketRepository tickets,
     IAuditLog audit,
+    DomainEventDispatcher domainEvents,
     IUnitOfWork unitOfWork,
     ILogger<CancellationRefusals> logger)
 {
@@ -280,9 +292,10 @@ public sealed partial class CancellationRefusals(
                 if (entry is not null)
                 {
                     audit.Record(entry);
-                    await unitOfWork.SaveChangesAsync(token);
                 }
 
+                await domainEvents.DispatchAsync(refused.DomainEvents, token);
+                await unitOfWork.SaveChangesAsync(token);
                 return true;
             },
             cancellationToken);

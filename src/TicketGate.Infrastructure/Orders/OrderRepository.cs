@@ -62,11 +62,11 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
             return new PlacementOutcome.Placed();
         });
 
-    public async Task SaveChargeAsync(Order order, CancellationToken cancellationToken)
+    public async Task<bool> SaveChargeAsync(Order order, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(order);
 
-        await db.Orders
+        return await db.Orders
             .Where(o => o.Id == order.Id && o.Status == OrderStatus.AwaitingPayment)
             .ExecuteUpdateAsync(
                 update => update
@@ -74,7 +74,7 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
                     .SetProperty(o => o.ChargeIssuedAt, order.ChargeIssuedAt)
                     .SetProperty(o => o.ChargeExpiresAt, order.ChargeExpiresAt)
                     .SetProperty(o => o.ExpiresAt, order.ExpiresAt),
-                cancellationToken);
+                cancellationToken) == 1;
     }
 
     public Task<Order?> FindAsync(Guid orderId, CancellationToken cancellationToken) =>

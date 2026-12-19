@@ -27,6 +27,8 @@ public sealed partial class PlaceOrderHandler(
     IEventRepository events,
     IPixGateway pixGateway,
     OverdueOrderSettlement overdue,
+    DomainEventDispatcher domainEvents,
+    IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider clock,
     IOptions<OrderOptions> options,
@@ -174,7 +176,8 @@ public sealed partial class PlaceOrderHandler(
     }
 
     /// <summary>
-    /// The stock is reserved; now the Charge, and the Reservation ends a margin after it. If the Gateway cannot
+    /// The stock is reserved; now the Charge, and the Reservation ends a margin after it: then the Order is placed for
+    /// good, and the Buyer hears of it. If the Gateway cannot
     /// issue it, the Order is dropped so its stock goes back on sale at once, and the Buyer can try again; the Charge
     /// may exist anyway (a timeout after the Gateway created it), so it is removed too.
     /// </summary>
@@ -187,7 +190,6 @@ public sealed partial class PlaceOrderHandler(
                 new PixChargeRequest(order.ChargeTxid, order.Total.Amount, options.Value.ChargeLifetime, $"Pedido {order.Code}"),
                 cancellationToken);
             order.AttachCharge(charge.PixCopiaECola, charge.ExpiresAt, options.Value.ReservationMargin, now);
-            await orders.SaveChargeAsync(order, cancellationToken);
         }
         catch (PixGatewayUnavailableException exception)
         {
@@ -205,6 +207,20 @@ public sealed partial class PlaceOrderHandler(
             return OrderFailures.PaymentUnavailable;
         }
 
+        // Placed for good (OrderPlaced) with its Charge, in one transaction; given up meanwhile, it is not.
+        await unitOfWork.InTransactionAsync(
+            async token =>
+            {
+                if (!await orders.SaveChargeAsync(order, token))
+                {
+                    return false;
+                }
+
+                await domainEvents.DispatchAsync(order.DomainEvents, token);
+                await unitOfWork.SaveChangesAsync(token);
+                return true;
+            },
+            cancellationToken);
         return new PlacedOrder(OrderDetails.From(order, @event, now), IsNew: true);
     }
 

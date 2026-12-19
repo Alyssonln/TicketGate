@@ -1,0 +1,22 @@
+<EmailLayout Title="Devolução concluída" BuyerName="@Email.BuyerName" MyTicketsUrl="@Email.MyTicketsUrl">
+    <p style="margin:0 0 16px;">
+        Devolvemos <strong>@EmailFormat.Brl(Email.Amount)</strong> ao Pix que pagou o pedido
+        <strong>@Email.OrderCode</strong>, de <strong>@Email.EventName</strong>,
+        em @EmailFormat.BrasiliaTime(Email.CompletedAt).
+    </p>
+    <p style="margin:0;">
+        @if (Email.Reason == RefundReason.TicketCancelled)
+        {
+            <text>É o valor do ingresso cancelado.</text>
+        }
+        else
+        {
+            <text>O Pix chegou depois de o pedido terminar, então o valor inteiro voltou para você.</text>
+        }
+        O dinheiro aparece na conta de onde saiu o Pix.
+    </p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public RefundCompletedEmail Email { get; set; } = default!;
+}

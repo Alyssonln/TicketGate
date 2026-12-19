@@ -1,0 +1,13 @@
+<EmailLayout Title="Pagamento confirmado" BuyerName="@Email.BuyerName" MyTicketsUrl="@Email.MyTicketsUrl">
+    <p style="margin:0 0 16px;">
+        O Pix do pedido <strong>@Email.OrderCode</strong> foi confirmado.
+        Seus @EmailFormat.Tickets(Email.Items.Sum(i => i.Quantity)) já estão em <strong>Meus ingressos</strong>,
+        cada um com seu QR code para a entrada.
+    </p>
+    <OrderSummary Event="@Email.Event" Items="@Email.Items" Total="@Email.Total" />
+    <p style="margin:0;">Em Meus ingressos você também pode informar o titular de cada ingresso.</p>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public OrderPaidEmail Email { get; set; } = default!;
+}

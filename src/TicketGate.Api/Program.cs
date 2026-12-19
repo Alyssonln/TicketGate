@@ -12,6 +12,7 @@ using TicketGate.Application.Cancellations;
 using TicketGate.Application.Tickets;
 using TicketGate.Application;
 using TicketGate.Application.Abstractions;
+using TicketGate.Application.Emails;
 using TicketGate.Application.Orders;
 using TicketGate.Application.Refunds;
 using TicketGate.Infrastructure;
@@ -25,9 +26,11 @@ builder.Services.AddOptions<OrderOptions>().BindConfiguration(OrderOptions.Secti
 builder.Services.AddOptions<RefundOptions>().BindConfiguration(RefundOptions.Section);
 builder.Services.AddOptions<CancellationOptions>().BindConfiguration(CancellationOptions.Section);
 builder.Services.AddOptions<CheckInOptions>().BindConfiguration(CheckInOptions.Section);
+builder.Services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Section);
 builder.Services.AddHostedService<ExpirySweepWorker>();
 builder.Services.AddHostedService<RefundSweepWorker>();
 builder.Services.AddHostedService<CancellationSweepWorker>();
+builder.Services.AddHostedService<EmailDeliveryWorker>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();

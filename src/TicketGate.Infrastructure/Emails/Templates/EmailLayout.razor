@@ -1,0 +1,59 @@
+@* The frame of every e-mail: tables and inline styles only, which is what e-mail clients render alike. *@
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Title</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
+        <tr>
+            <td align="center" style="padding:24px 12px;">
+                <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:8px;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
+                    <tr>
+                        <td style="padding:20px 32px;background-color:#18181b;border-radius:8px 8px 0 0;font-size:20px;font-weight:bold;color:#ffffff;">TicketGate</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:32px;font-size:15px;line-height:22px;">
+                            <h1 style="margin:0 0 16px;font-size:22px;line-height:28px;">@Title</h1>
+                            <p style="margin:0 0 16px;">Olá, @BuyerName!</p>
+                            @ChildContent
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px;">
+                                <tr>
+                                    <td style="border-radius:6px;background-color:#4f46e5;">
+                                        <a href="@ActionUrl" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">@ActionText</a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:16px 32px 24px;font-size:12px;line-height:18px;color:#71717a;border-top:1px solid #e4e4e7;">
+                            Por segurança, seus ingressos e QR codes ficam só em
+                            <a href="@MyTicketsUrl" style="color:#4f46e5;">Meus ingressos</a>, nunca no e-mail.
+                            Este é um e-mail automático; não é preciso respondê-lo.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string BuyerName { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Uri MyTicketsUrl { get; set; } = default!;
+
+    /// <summary>The main button; "Meus ingressos" unless the e-mail has a better place to send the Buyer.</summary>
+    [Parameter] public Uri? ActionUrl { get; set; }
+
+    [Parameter] public string ActionText { get; set; } = "Ver meus ingressos";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnParametersSet() => ActionUrl ??= MyTicketsUrl;
+}

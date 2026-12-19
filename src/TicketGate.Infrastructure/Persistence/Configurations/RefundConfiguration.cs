@@ -15,6 +15,7 @@ internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Ignore(r => r.ProviderId);
+        builder.Ignore(r => r.DomainEvents);
 
         builder.Property(r => r.EndToEndId).HasMaxLength(32);
         // A late Pix is given back once, in full. (Other reasons, as cancelled Tickets, may give back parts of one Pix.)
