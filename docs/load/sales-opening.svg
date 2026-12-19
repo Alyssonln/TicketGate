@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" role="img" aria-labelledby="t d" font-family="system-ui, 'Segoe UI', sans-serif" font-size="12" fill="#666666">
+<title id="t">Abertura de vendas: 2.000 Compradores, 500 Ingressos</title>
+<desc id="d">Respostas acumuladas desde a abertura. Os Pedidos criados param em 500, aos 8 segundos; os avisos de esgotado chegam a 1.500.</desc>
+<rect width="760" height="400" fill="#ffffff"/>
+<text x="16" y="28" font-size="17" font-weight="600" fill="#191919">Os Pedidos param exatamente nos 500 Ingressos</text>
+<text x="16" y="50" >2.000 Compradores na abertura das vendas · respostas acumuladas</text>
+<line x1="56" x2="600" y1="324" y2="324" stroke="#e6e6e6"/><text x="48" y="328" text-anchor="end">0</text>
+<line x1="56" x2="600" y1="244" y2="244" stroke="#e6e6e6"/><text x="48" y="248" text-anchor="end">500</text>
+<line x1="56" x2="600" y1="164" y2="164" stroke="#e6e6e6"/><text x="48" y="168" text-anchor="end">1.000</text>
+<line x1="56" x2="600" y1="84" y2="84" stroke="#e6e6e6"/><text x="48" y="88" text-anchor="end">1.500</text>
+<text x="56" y="344" text-anchor="middle">0 s</text>
+<text x="192" y="344" text-anchor="middle">10 s</text>
+<text x="328" y="344" text-anchor="middle">20 s</text>
+<text x="464" y="344" text-anchor="middle">30 s</text>
+<text x="600" y="344" text-anchor="middle">40 s</text>
+<text x="328" y="364" text-anchor="middle">Tempo desde o primeiro clique</text>
+<path d="M56.0 324H61.0V323.7H61.5V323.5H68.1V321.9H69.5V319.8H70.7V318.4H72.3V316.6H73.6V315.7H74.7V315.0H75.3V314.9H77.8V314.1H79.0V313.0H80.2V312.2H81.7V311.5H82.7V311.2H83.4V311.0H85.7V310.6H86.9V310.2H88.0V309.8H89.8V309.1H91.0V308.6H92.3V308.2H93.6V308.0H95.0V307.5H95.7V307.4H97.5V307.2H99.3V306.9H101.1V306.7H103.5V306.6H106.6V306.4H110.1V306.2H111.7V305.9H113.0V305.6H114.0V305.4H116.4V305.3H121.1V304.8H121.9V304.0H123.9V303.2H125.3V301.0H126.7V298.9H128.0V296.6H129.4V294.4H130.5V293.1H132.1V291.5H133.3V290.7H134.9V289.6H136.0V288.6H137.5V287.4H138.9V286.4H140.2V285.4H141.5V283.8H142.8V282.9H144.4V281.4H145.7V280.2H146.7V279.5H148.3V278.9H149.6V278.2H151.0V277.0H152.5V275.4H153.7V274.1H155.2V272.6H155.8V272.0H158.0V267.8H159.4V262.4H160.6V258.2H162.0V253.1H163.4V248.6H167.4V244.0H600" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<path d="M56.0 324H173.0V315.0H174.3V298.7H175.2V295.4H177.0V287.7H178.4V280.8H179.7V263.0H181.1V255.8H182.4V240.3H183.7V221.1H185.2V201.9H186.6V158.9H187.9V111.4H188.1V102.1H266.4V100.6H269.7V100.0H374.3V98.7H381.1V98.6H386.1V96.5H388.2V95.7H488.0V95.5H491.0V95.2H491.6V95.0H496.5V94.9H500.5V94.7H505.8V94.6H509.4V94.2H523.7V93.8H524.5V93.6H529.0V93.4H529.6V93.3H533.5V93.1H537.1V92.5H538.8V91.5H539.4V91.2H541.4V90.7H542.7V90.4H544.2V89.6H545.3V89.3H546.9V89.0H548.1V88.5H549.5V88.0H550.6V87.7H552.3V87.4H554.8V86.9H555.9V86.6H556.9V86.1H559.1V85.6H559.5V85.1H561.0V84.8H562.4V84.6H566.7V84.5H568.4V84.2H600" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="600" cy="244.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/><text x="612" y="242" font-size="15" font-weight="600" fill="#191919">500</text><text x="612" y="258" >Pedidos criados</text>
+<circle cx="600" cy="84.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/><text x="612" y="82.16" font-size="15" font-weight="600" fill="#191919">1.499</text><text x="612" y="98.16" >Avisos de esgotado</text>
+<text x="16" y="388" >Depois dos 40 s: mais 1 de esgotado, o último aos 67 s.</text>
+</svg>

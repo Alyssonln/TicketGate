@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# k6 output (tests/load)
+load-results/
+
 # User-specific files
 *.rsuser
 *.suo

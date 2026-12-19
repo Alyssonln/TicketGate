@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- A few end-to-end tests: the real AppHost (platform, Fake Pix Gateway, PostgreSQL) through Aspire.Hosting.Testing. -->
+  <!--
+    A few end-to-end tests: the real AppHost (platform, SPA, Fake Pix Gateway, PostgreSQL) through Aspire.Hosting.Testing,
+    over HTTP and in a real browser (Playwright).
+  -->
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TicketGate.AppHost\TicketGate.AppHost.csproj" />
@@ -8,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" Version="17.0.2" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
     <PackageReference Include="Shouldly" Version="4.3.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
