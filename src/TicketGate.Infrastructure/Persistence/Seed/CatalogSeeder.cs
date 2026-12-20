@@ -104,14 +104,17 @@ internal static class CatalogSeeder
             Schedule("America/Fortaleza", days: 3, hour: 20, hours: 2, salesClosedDaysAgo: 1),
             ("Plateia", 70m, 250, 160));
 
+        // On now, and until after the next daily reset: the demo's script buys into it and checks the Ticket in, at
+        // whatever time of the day.
         var startedAnHourAgo = TruncateToHour(now).AddHours(-1);
+        var endsAfterTheNextReset = startedAnHourAgo.AddHours(30);
         Add(
             "Sunset Eletrônico",
-            "Do pôr do sol à madrugada, com DJs nacionais. Ingressos na porta enquanto durar.",
+            "Uma virada de mais de 24 horas, com DJs nacionais. Ingressos na porta enquanto durar.",
             EventCategory.Shows,
             new EventVenue("Mirante da Urca", "Rio de Janeiro", "RJ"),
             EventSchedule.Create(
-                "America/Sao_Paulo", startedAnHourAgo, startedAnHourAgo.AddHours(6), salesEndAt: startedAnHourAgo.AddHours(6)),
+                "America/Sao_Paulo", startedAnHourAgo, endsAfterTheNextReset, salesEndAt: endsAfterTheNextReset),
             ("Pista", 150m, 400, 260));
 
         Add(

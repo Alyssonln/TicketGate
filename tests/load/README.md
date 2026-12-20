@@ -34,3 +34,13 @@ No Linux, acrescente `--network host --user "$(id -u):$(id -g)" -e API_URL=http:
 | `API_URL` | `http://host.docker.internal:5147` | onde está a API |
 
 Para um ensaio rápido: `-e BUYERS=20 -e TICKETS=8 -e WARM_UP_SECONDS=15`.
+
+## O resultado publicado
+
+Como ler estes números:
+
+- **Tudo rodou em um notebook só** (Intel i5-10300H, 4 núcleos, 16 GB, Windows 10): k6, API, gateway, PostgreSQL em contêiner e SPA. Os tempos servem para comparar versões do código, não para prever a produção.
+- **Parte dos Compradores demorou para conseguir conectar**, e essa espera não entra nos tempos da tabela: é a cauda do gráfico. 74 tentativas passaram de 30 s sem conexão e foram repetidas; outras 40 conectaram só depois de 10 s. Todas terminaram em "esgotado"; os 500 Pedidos conectaram na hora.
+- **O teste achou um problema real.** Na primeira rodada a mediana foi de 26,3 s: API e gateway abriam até 100 conexões cada em um PostgreSQL que aceita 100. Com 40 para cada um, caiu para 5,7 s. Nas duas rodadas foram reservados exatamente 500.
+
+Medido em 19/12/2026; a tabela e o gráfico são da segunda rodada, já com a correção.

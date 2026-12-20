@@ -89,6 +89,19 @@ public sealed class DemoSeedTests(PostgresApi fixture) : PostgresApiTest(fixture
         covers.Count.ShouldBe(10);
     }
 
+    /// <summary>The demo's two-minute script buys into it and checks the Ticket in, at whatever time of the day.</summary>
+    [Fact]
+    public async Task The_event_happening_now_is_still_on_sale_when_the_next_daily_reset_comes()
+    {
+        var visitor = new Browser(Api.CreateClient());
+        await Demo.SeedAsync();
+
+        Api.Clock.Advance(TimeSpan.FromHours(24.5));
+
+        var listed = await GetAsync<IReadOnlyList<EventSummaryBody>>(visitor, "/api/events");
+        listed.ShouldContain(e => e.StartsAt <= Api.Clock.GetUtcNow() && e.SalesStatus == "Open");
+    }
+
     private static async Task<T> GetAsync<T>(Browser browser, string path)
     {
         var response = await browser.GetAsync(path);
