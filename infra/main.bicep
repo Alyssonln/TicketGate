@@ -36,7 +36,7 @@ param adminPassword string
 
 var name = 'ticketgate'
 var adminEmail = 'admin@ticketgate.local'
-// Enough for .NET, and 180,000 free vCPU-seconds a month are 200 hours of one of these.
+// Enough for .NET (guard.sh counts on this size), and 180,000 free vCPU-seconds a month are 200 hours of one of these.
 var small = { cpu: json('0.25'), memory: '0.5Gi' }
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
@@ -90,6 +90,7 @@ var platformEnv = [
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'insights' }
   { name: 'Tickets__TokenKey', secretRef: 'ticket-token-key' }
 ]
+// Each container also names itself (OTEL_SERVICE_NAME), which is how Application Insights tells them apart.
 // A sleeping gateway takes a while to answer the first call.
 var gatewayClientEnv = [
   { name: 'PixGateway__BaseUrl', value: gatewayUrl }
@@ -121,7 +122,7 @@ resource migrations 'Microsoft.App/jobs@2024-03-01' = {
     }
     template: {
       containers: [
-        { name: 'migrations', image: '${images}:migrations-${version}', resources: small, env: concat(platformEnv, seedEnv) }
+        { name: 'migrations', image: '${images}:migrations-${version}', resources: small, env: concat(platformEnv, seedEnv, [{ name: 'OTEL_SERVICE_NAME', value: 'migrations' }]) }
       ]
     }
   }
@@ -148,7 +149,10 @@ resource sweeps 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
           image: '${images}:sweeps-${version}'
           resources: small
           // The e-mails it queues link to the SPA.
-          env: concat(platformEnv, gatewayClientEnv, [{ name: 'Emails__AppUrl', value: apiUrl }])
+          env: concat(platformEnv, gatewayClientEnv, [
+            { name: 'Emails__AppUrl', value: apiUrl }
+            { name: 'OTEL_SERVICE_NAME', value: 'sweeps' }
+          ])
         }
       ]
     }
@@ -175,7 +179,51 @@ resource demoReset 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
           name: 'demo-reset'
           image: '${images}:migrations-${version}'
           resources: small
-          env: concat(platformEnv, seedEnv, [{ name: 'Seed__Reset', value: 'true' }])
+          env: concat(platformEnv, seedEnv, [
+            { name: 'Seed__Reset', value: 'true' }
+            { name: 'OTEL_SERVICE_NAME', value: 'demo-reset' }
+          ])
+        }
+      ]
+    }
+  }
+}
+
+// What the usage guard signs in as. infra/setup.ps1 creates it: the deploy itself may not hand out permissions.
+resource guardIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: '${name}-usage-guard'
+}
+
+// Stops the apps before the month's free quota runs out (guard.sh). Every 4 hours: both apps awake all that time use
+// 7,200 vCPU-seconds, well within what its limit leaves over.
+resource usageGuard 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
+  name: '${name}-usage-guard'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${guardIdentity.id}': {} }
+  }
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Schedule'
+      scheduleTriggerConfig: { cronExpression: '20 */4 * * *', parallelism: 1, replicaCompletionCount: 1 }
+      replicaTimeout: 600
+      replicaRetryLimit: 1
+    }
+    template: {
+      containers: [
+        {
+          name: 'usage-guard'
+          image: 'mcr.microsoft.com/azure-cli:2.94.0'
+          command: ['/bin/bash', '-c', loadTextContent('guard.sh')]
+          resources: small
+          env: [
+            { name: 'AZURE_CLIENT_ID', value: guardIdentity.properties.clientId }
+            { name: 'RESOURCE_GROUP_ID', value: resourceGroup().id }
+            { name: 'APPS', value: '${name} ${name}-pix' }
+          ]
         }
       ]
     }
@@ -200,6 +248,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (publishApps) {
           image: '${images}:api-${version}'
           resources: small
           env: concat(platformEnv, gatewayClientEnv, [
+            { name: 'OTEL_SERVICE_NAME', value: 'api' }
             { name: 'PixGateway__WebhookSecret', secretRef: 'webhook-secret' }
             { name: 'Sessions__KeysInDatabase', value: 'true' }
             { name: 'Demo__Enabled', value: 'true' }
@@ -238,6 +287,7 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = if (publishApps) {
           image: '${images}:gateway-${version}'
           resources: small
           env: [
+            { name: 'OTEL_SERVICE_NAME', value: 'gateway' }
             { name: 'ConnectionStrings__fakepix', secretRef: 'database' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'insights' }
             { name: 'FakePix__ApiKey', secretRef: 'gateway-api-key' }
