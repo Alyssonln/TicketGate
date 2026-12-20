@@ -1,8 +1,16 @@
+using Microsoft.Extensions.Configuration;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
-var postgres = builder.AddPostgres("postgres")
-    .WithDataVolume()
-    .WithLifetime(ContainerLifetime.Persistent);
+// LoadTest=true (tests/load/README.md): the same stack, on a database that dies with the run and without the
+// sign-up limit per address, since every virtual Buyer comes from the same one.
+var loadTest = builder.Configuration.GetValue<bool>("LoadTest");
+
+var postgres = builder.AddPostgres("postgres");
+if (!loadTest)
+{
+    postgres.WithDataVolume().WithLifetime(ContainerLifetime.Persistent);
+}
 
 var database = postgres.AddDatabase("ticketgate");
 
@@ -20,7 +28,7 @@ var ticketTokenKey = builder.AddParameter("ticket-token-key", "dev-ticket-token-
 var demoMode = builder.AddParameter("demo-mode", "true");
 
 var fakePixGateway = builder.AddDotnetProject("fakepix-gateway", "../TicketGate.FakePixGateway/TicketGate.FakePixGateway.csproj")
-    .WithReference(fakePixDatabase)
+    .WithPooledReference(fakePixDatabase)
     .WithEnvironment("FakePix__ApiKey", fakePixApiKey)
     .WithEnvironment("FakePix__Webhook__Secret", pixWebhookSecret)
     // The demo turns on the Fake Bank's chaos mode (duplicated, out-of-order, late webhooks; Pix after expiry).
@@ -50,7 +58,7 @@ var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.28")
 var smtp = mailpit.GetEndpoint("smtp");
 
 var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.csproj")
-    .WithReference(database)
+    .WithPooledReference(database)
     // The Pix provider: found by service discovery, authenticated with the shared API key.
     .WithReference(fakePixGateway)
     .WithEnvironment("PixGateway__BaseUrl", "https+http://fakepix-gateway")
@@ -69,6 +77,11 @@ var api = builder.AddDotnetProject("api", "../TicketGate.Api/TicketGate.Api.cspr
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 
+if (loadTest)
+{
+    api.WithEnvironment("RateLimiting__Account__PermitLimit", "1000000");
+}
+
 // The gateway calls the platform back: its webhook lands on the API's /api/webhooks/pix.
 fakePixGateway.WithEnvironment(
     "FakePix__Webhook__Url", ReferenceExpression.Create($"{api.GetEndpoint("http")}/api/webhooks/pix"));
@@ -86,3 +99,18 @@ api.WithEnvironment("Emails__AppUrl", web.GetEndpoint("http"));
 api.PublishWithContainerFiles(web, "wwwroot");
 
 builder.Build().Run();
+
+internal static class DatabaseReferences
+{
+    /// <summary>
+    /// A reference to <paramref name="database"/> with a bounded connection pool. The platform and the gateway share one
+    /// PostgreSQL, which takes 100 connections, and Npgsql's default pool is 100 for each: in a spike (tests/load) they
+    /// ran out of them. With 40 each, a request waits its turn (up to a minute) instead.
+    /// </summary>
+    public static IResourceBuilder<T> WithPooledReference<T>(
+        this IResourceBuilder<T> app, IResourceBuilder<PostgresDatabaseResource> database)
+        where T : IResourceWithEnvironment =>
+        app.WithReference(database).WithEnvironment(
+            $"ConnectionStrings__{database.Resource.Name}",
+            ReferenceExpression.Create($"{database.Resource.ConnectionStringExpression};Maximum Pool Size=40;Timeout=60"));
+}

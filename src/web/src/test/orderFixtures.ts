@@ -32,12 +32,12 @@ export function anOrder(overrides: Partial<OrderDetails> = {}): OrderDetails {
       },
     ],
     total: 360,
-    // Half a second short of 15 minutes, so the countdown reads 14:59 whatever the test's pace.
-    expiresAt: new Date(now + 17 * 60_000 - 500).toISOString(),
+    // A second and a half short of 15 minutes, so the countdown reads 14:5x whatever the test's pace.
+    expiresAt: new Date(now + 17 * 60_000 - 1500).toISOString(),
     charge: {
       pixCopiaECola:
         '00020101021226700014br.gov.bcb.pix2548pix.ticketgate.invalid/qr/abc5204000053039865802BR6304ABCD',
-      expiresAt: new Date(now + 15 * 60_000 - 500).toISOString(),
+      expiresAt: new Date(now + 15 * 60_000 - 1500).toISOString(),
     },
     refund: null,
     ...overrides,

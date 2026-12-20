@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (build, architecture and integration tests)
+    name: Backend (build, architecture, integration and browser tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,6 +22,17 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+
+      # The end-to-end tests run the whole stack, SPA included: the AppHost installs and serves it with pnpm.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
 
       - name: Restore
         run: dotnet restore TicketGate.slnx
@@ -39,6 +50,9 @@ jobs:
       - name: Development certificate
         run: dotnet dev-certs https --trust || [ $? -eq 4 ]
 
+      - name: Chromium for the browser tests (Playwright)
+        run: pwsh tests/TicketGate.EndToEndTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
       # Integration tests start PostgreSQL with Testcontainers (Docker is available on the runner).
       # Ryuk (Testcontainers' cleanup container) is pulled from Docker Hub, which rate-limits shared
       # runner IPs; the runner is thrown away after the job, so there is nothing for it to clean up.
@@ -47,6 +61,15 @@ jobs:
           TESTCONTAINERS_RYUK_DISABLED: "true"
           SSL_CERT_DIR: /home/runner/.aspnet/dev-certs/trust:/usr/lib/ssl/certs
         run: dotnet test --solution TicketGate.slnx --configuration Release --no-build
+
+      # What the browser did in each failed test; open them at https://trace.playwright.dev.
+      - name: Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: tests/TicketGate.EndToEndTests/bin/Release/net10.0/playwright-traces
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend (lint, typecheck, tests, build)
