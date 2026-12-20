@@ -13,7 +13,9 @@ Plataforma web de venda de ingressos para eventos, com pagamento via Pix (gatewa
 
 ## Demonstração
 
-**Link público:** ainda não publicado; chega com a [publicação na Azure](https://github.com/Alyssonln/TicketGate/issues/39). Até lá, a mesma demonstração [roda localmente](#como-rodar) com um comando.
+**[Abrir a demonstração](https://ticketgate.kindbay-dc49519f.brazilsouth.azurecontainerapps.io)**
+
+O servidor dorme quando ninguém está usando: a primeira visita pode levar alguns segundos em branco. A mesma demonstração também [roda localmente](#como-rodar) com um comando.
 
 Não é preciso se cadastrar. O aviso no topo da página tem duas entradas de um clique:
 

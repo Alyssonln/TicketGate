@@ -90,6 +90,7 @@ var platformEnv = [
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'insights' }
   { name: 'Tickets__TokenKey', secretRef: 'ticket-token-key' }
 ]
+// Each container also names itself (OTEL_SERVICE_NAME), which is how Application Insights tells them apart.
 // A sleeping gateway takes a while to answer the first call.
 var gatewayClientEnv = [
   { name: 'PixGateway__BaseUrl', value: gatewayUrl }
@@ -121,7 +122,7 @@ resource migrations 'Microsoft.App/jobs@2024-03-01' = {
     }
     template: {
       containers: [
-        { name: 'migrations', image: '${images}:migrations-${version}', resources: small, env: concat(platformEnv, seedEnv) }
+        { name: 'migrations', image: '${images}:migrations-${version}', resources: small, env: concat(platformEnv, seedEnv, [{ name: 'OTEL_SERVICE_NAME', value: 'migrations' }]) }
       ]
     }
   }
@@ -148,7 +149,10 @@ resource sweeps 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
           image: '${images}:sweeps-${version}'
           resources: small
           // The e-mails it queues link to the SPA.
-          env: concat(platformEnv, gatewayClientEnv, [{ name: 'Emails__AppUrl', value: apiUrl }])
+          env: concat(platformEnv, gatewayClientEnv, [
+            { name: 'Emails__AppUrl', value: apiUrl }
+            { name: 'OTEL_SERVICE_NAME', value: 'sweeps' }
+          ])
         }
       ]
     }
@@ -175,7 +179,10 @@ resource demoReset 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
           name: 'demo-reset'
           image: '${images}:migrations-${version}'
           resources: small
-          env: concat(platformEnv, seedEnv, [{ name: 'Seed__Reset', value: 'true' }])
+          env: concat(platformEnv, seedEnv, [
+            { name: 'Seed__Reset', value: 'true' }
+            { name: 'OTEL_SERVICE_NAME', value: 'demo-reset' }
+          ])
         }
       ]
     }
@@ -200,6 +207,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (publishApps) {
           image: '${images}:api-${version}'
           resources: small
           env: concat(platformEnv, gatewayClientEnv, [
+            { name: 'OTEL_SERVICE_NAME', value: 'api' }
             { name: 'PixGateway__WebhookSecret', secretRef: 'webhook-secret' }
             { name: 'Sessions__KeysInDatabase', value: 'true' }
             { name: 'Demo__Enabled', value: 'true' }
@@ -238,6 +246,7 @@ resource gateway 'Microsoft.App/containerApps@2024-03-01' = if (publishApps) {
           image: '${images}:gateway-${version}'
           resources: small
           env: [
+            { name: 'OTEL_SERVICE_NAME', value: 'gateway' }
             { name: 'ConnectionStrings__fakepix', secretRef: 'database' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'insights' }
             { name: 'FakePix__ApiKey', secretRef: 'gateway-api-key' }
