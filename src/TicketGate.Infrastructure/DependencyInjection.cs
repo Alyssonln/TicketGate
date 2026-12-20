@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -105,6 +106,16 @@ public static class DependencyInjection
     {
         services.AddIdentityCore<ApplicationUser>().AddSignInManager();
         services.AddScoped<IAccountService, IdentityAccountService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Keeps the keys that protect the session and antiforgery cookies in the database. For a host whose disk does not
+    /// outlive it (scale to zero, ADR 0004): otherwise every start would sign everyone out.
+    /// </summary>
+    public static IServiceCollection KeepSessionKeysInDatabase(this IServiceCollection services)
+    {
+        services.AddDataProtection().SetApplicationName("TicketGate").PersistKeysToDbContext<TicketGateDbContext>();
         return services;
     }
 }

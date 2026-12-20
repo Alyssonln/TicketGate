@@ -52,6 +52,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Events.OnRedirectToAccessDenied = context => Reject(context.Response, StatusCodes.Status403Forbidden);
 });
 builder.Services.AddAccountSessions();
+if (builder.Configuration.GetValue<bool>("Sessions:KeysInDatabase"))
+{
+    builder.Services.KeepSessionKeysInDatabase();
+}
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddAuthorization(Policies.Add);

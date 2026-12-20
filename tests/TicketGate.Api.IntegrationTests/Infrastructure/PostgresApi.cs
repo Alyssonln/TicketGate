@@ -37,6 +37,9 @@ public sealed class PostgresApi : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<TicketGateDbContext>().Database.MigrateAsync();
     }
 
+    /// <summary>The database itself, for a second process on it (another API instance, a Job).</summary>
+    public string ConnectionString => _database.GetConnectionString();
+
     /// <summary>Deletes every row (keeping the schema) and puts the clock back to its start.</summary>
     public async Task ResetAsync()
     {
@@ -98,6 +101,8 @@ public sealed class UsesPostgresApi : ICollectionFixture<PostgresApi>;
 public abstract class PostgresApiTest(PostgresApi fixture) : IAsyncLifetime
 {
     protected TicketGateApiFactory Api => fixture.Factory;
+
+    protected string ConnectionString => fixture.ConnectionString;
 
     public async ValueTask InitializeAsync() => await fixture.ResetAsync();
 

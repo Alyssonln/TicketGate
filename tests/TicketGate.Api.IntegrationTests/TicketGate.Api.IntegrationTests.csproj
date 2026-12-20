@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TicketGate.Api\TicketGate.Api.csproj" />
+    <ProjectReference Include="..\..\src\TicketGate.SweepJob\TicketGate.SweepJob.csproj" />
   </ItemGroup>
 
   <ItemGroup>

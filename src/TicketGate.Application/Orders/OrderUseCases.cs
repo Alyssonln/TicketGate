@@ -194,7 +194,7 @@ public sealed partial class PlaceOrderHandler(
         }
         catch (PixGatewayUnavailableException exception)
         {
-            LogChargeFailed(logger, exception, order.Code);
+            LogChargeFailed(logger, exception, order.Code, order.ChargeTxid);
             await orders.CancelAsync(order.Id, now, CancellationToken.None);
             try
             {
@@ -209,7 +209,7 @@ public sealed partial class PlaceOrderHandler(
         }
 
         // Placed for good (OrderPlaced) with its Charge, in one transaction; given up meanwhile, it is not.
-        await unitOfWork.InTransactionAsync(
+        var placed = await unitOfWork.InTransactionAsync(
             async token =>
             {
                 if (!await orders.SaveChargeAsync(order, token))
@@ -222,6 +222,11 @@ public sealed partial class PlaceOrderHandler(
                 return true;
             },
             cancellationToken);
+        if (placed)
+        {
+            LogPlaced(logger, order.Code, order.ChargeTxid);
+        }
+
         return new PlacedOrder(OrderDetails.From(order, @event, now), IsNew: true);
     }
 
@@ -270,8 +275,11 @@ public sealed partial class PlaceOrderHandler(
         return null;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Pix gateway could not issue the Charge of Order {OrderCode}; the Order was dropped")]
-    private static partial void LogChargeFailed(ILogger logger, Exception exception, string orderCode);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Pix gateway could not issue the Charge of Order {OrderCode} (txid {Txid}); the Order was dropped")]
+    private static partial void LogChargeFailed(ILogger logger, Exception exception, string orderCode, string txid);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderCode} placed, with Charge {Txid}")]
+    private static partial void LogPlaced(ILogger logger, string orderCode, string txid);
 }
 
 public sealed record GetOrderQuery(Guid OrderId);
@@ -334,7 +342,7 @@ public sealed partial class CancelOrderHandler(
         }
         catch (PixGatewayUnavailableException exception)
         {
-            LogRemovalFailed(logger, exception, cancelled.Code);
+            LogRemovalFailed(logger, exception, cancelled.Code, cancelled.ChargeTxid);
         }
 
         var @event = await events.FindAsync(cancelled.EventId, cancellationToken)
@@ -342,8 +350,8 @@ public sealed partial class CancelOrderHandler(
         return OrderDetails.From(cancelled, @event, now);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Charge of cancelled Order {OrderCode} could not be removed at the Pix gateway")]
-    private static partial void LogRemovalFailed(ILogger logger, Exception exception, string orderCode);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Charge of cancelled Order {OrderCode} (txid {Txid}) could not be removed at the Pix gateway")]
+    private static partial void LogRemovalFailed(ILogger logger, Exception exception, string orderCode, string txid);
 }
 
 /// <summary>The expected refusals of the Order use cases, with what the Buyer needs to adjust.</summary>

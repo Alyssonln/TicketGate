@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <UserSecretsId>dotnet-TicketGate.MigrationService-1bb25124-950f-4309-80f9-0c380b61fc06</UserSecretsId>
+    <EnableSdkContainerSupport>true</EnableSdkContainerSupport>
   </PropertyGroup>
 
   <ItemGroup>

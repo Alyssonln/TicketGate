@@ -85,6 +85,32 @@ Como ler estes números:
 
 Medido em 19/12/2026; a tabela e o gráfico são da segunda rodada, já com a correção. Para repetir: [tests/load](tests/load/README.md).
 
+## Publicação
+
+Cada push no `main` que passa nos testes é publicado pelo GitHub Actions no Azure Container Apps, com o banco no Neon:
+
+1. A SPA é compilada para dentro da API, e as quatro imagens (API, Gateway, migrations e varreduras) vão para o GitHub Container Registry.
+2. O workflow entra na Azure por OIDC, sem senha da Azure guardada, e aplica [infra/main.bicep](infra/main.bicep).
+3. As migrations rodam num Job. Só se ele terminar bem a nova versão entra no ar.
+
+Em produção, um Job varre Pedidos vencidos e Devoluções a cada 15 min, e outro reinicia a demonstração às 04:00 (horário de Brasília). Traces (amostrados) e logs vão para o Application Insights; para seguir um Pedido, busque pelo código, pelo `txid` ou pelo `endToEndId`.
+
+**Cotas gratuitas** (conferidas em 20/12/2026):
+
+| Serviço | Grátis por mês | Como a demo fica dentro |
+|---|---|---|
+| [Container Apps](https://learn.microsoft.com/azure/container-apps/billing) | 180.000 vCPU-s, 360.000 GiB-s, 2 milhões de requisições | escala a zero, no máximo 1 réplica de 0,25 vCPU por app |
+| [Log Analytics](https://learn.microsoft.com/azure/azure-monitor/logs/daily-cap) | 5 GB | coleta para ao chegar a 0,15 GB no dia |
+| [Neon Free](https://neon.com/docs/introduction/plans) | 100 CU-h, 1 GB de dados, 5 GB de tráfego | dorme entre as varreduras; se a cota acabar, para em vez de cobrar |
+| [GitHub Container Registry](https://docs.github.com/en/billing/concepts/product-billing/github-packages) | sem limite para pacotes públicos | o pacote é público |
+
+O Container Apps não tem trava de gasto: com as duas apps acordadas o mês inteiro, o uso passaria da cota e seria cobrado. Por isso vale criar um alerta de orçamento na assinatura.
+
+**Configurar uma vez**, com a [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) e a [GitHub CLI](https://cli.github.com) autenticadas (`az login`, `gh auth login`):
+
+1. No projeto do Neon, crie os bancos `ticketgate` e `fakepix`.
+2. Rode `infra/setup.ps1`. Ele cria o grupo de recursos e a identidade do deploy, gera as chaves e pede a connection string do Neon, que vai direto para os secrets do GitHub.
+
 ## Como rodar
 
 Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download) (ou mais novo), [Node.js 24+](https://nodejs.org), [pnpm](https://pnpm.io/installation) e Docker (ou Podman) rodando.
@@ -99,7 +125,7 @@ O AppHost do Aspire sobe o PostgreSQL, aplica as migrations (MigrationService) e
 - **API:** endpoint do recurso `api`. Documentação interativa (Scalar) em `/docs` e documento OpenAPI em `/openapi/v1.json`.
 - **Administrador de desenvolvimento:** `admin@ticketgate.local`, senha `admin-ticketgate` (parâmetro `admin-password` do AppHost; troque com `dotnet user-secrets set Parameters:admin-password <valor> --project src/TicketGate.AppHost`). Administradores só existem via seed; o cadastro público cria Compradores.
 - **Gateway Pix Simulado:** recurso `fakepix-gateway`. A API o chama (configuração `PixGateway`) para emitir a Cobrança de cada Pedido. Imita um provedor Pix (subconjunto da API Pix do BACEN: `PUT`/`GET`/`PATCH /cob/{txid}`, com a chave do parâmetro `fakepix-api-key` no cabeçalho `X-Api-Key`) e gera BR Codes reais com recebedor fictício ("TICKETGATE DEMO"). O **Banco Simulado** fica em `/simulador/{txid}`: mostra a Cobrança e tem o botão Pagar; `POST /simulador/cob/{txid}/pagar` faz o mesmo para testes. Cada pagamento vira um webhook no formato BACEN para `/api/webhooks/pix` da API, assinado com HMAC-SHA256 sobre timestamp e corpo (parâmetro `pix-webhook-secret`) e reenviado com backoff exponencial (até 6 tentativas) até receber 2xx; a API marca o Pedido como pago, emite os Ingressos e avisa o checkout em tempo real (SignalR em `/api/hubs/orders`, com polling de reserva). Um Pix que chega depois de o Pedido expirar ou ser cancelado é devolvido inteiro: a API pede a Devolução (`PUT`/`GET /pix/{e2eid}/devolucao/{id}`, `EM_PROCESSAMENTO` e, após `FakePix:RefundProcessingTime`, `DEVOLVIDO`), e o Gateway avisa a conclusão pelo mesmo webhook, com o Pix trazendo `devolucoes`. No dev, a API varre a cada 30 s os Pedidos vencidos (`Orders:ExpirySweep`) e as Devoluções pendentes (`Refunds:Sweep`).
-- **Demonstração (`DemoMode`, parâmetro `demo-mode` do AppHost, ligado no dev):** banner permanente, entrada em um clique como **Visitante** (um Comprador só seu, criado na hora com Ingressos válidos, um com Titular, Ingressos com Check-in num Evento passado, uma Solicitação de Cancelamento pendente, uma aprovada com Devolução concluída e um Pedido expirado) ou como o Administrador de demo, botão "Simular pagamento (demo)" no checkout, que abre o Banco Simulado, e a página "E-mails recebidos (demo)", que lê o outbox. O reset diário (`Seed:Reset=true` junto de `Seed:Demo=true` no MigrationService) apaga tudo, Visitantes inclusive, e reaplica o seed; o Job agendado para as 04:00 (horário de Brasília) vem com a publicação na Azure.
+- **Demonstração (`DemoMode`, parâmetro `demo-mode` do AppHost, ligado no dev):** banner permanente, entrada em um clique como **Visitante** (um Comprador só seu, criado na hora com Ingressos válidos, um com Titular, Ingressos com Check-in num Evento passado, uma Solicitação de Cancelamento pendente, uma aprovada com Devolução concluída e um Pedido expirado) ou como o Administrador de demo, botão "Simular pagamento (demo)" no checkout, que abre o Banco Simulado, e a página "E-mails recebidos (demo)", que lê o outbox. O reset diário (`Seed:Reset=true` junto de `Seed:Demo=true` no MigrationService) apaga tudo, Visitantes inclusive, e reaplica o seed; em produção, um Job agendado faz isso às 04:00 (horário de Brasília).
 - **E-mails:** o Comprador recebe e-mail quando o Pedido é criado, pago ou expira, quando uma Devolução é concluída e quando uma Solicitação de Cancelamento é decidida. Cada um é gravado num outbox (tabela `OutboxEmails`, já renderizado a partir de componentes Razor em pt-BR, sem QR, com link para "Meus ingressos") na mesma transação do fato de negócio; depois do commit, a API o envia via SMTP (MailKit) com retentativa e backoff (`Emails:Delivery`), sem desfazer o negócio se o envio falhar. No dev, tudo cai no **Mailpit** (recurso `mailpit`; a caixa de entrada fica no endpoint `http`). Fora do dev o envio fica desligado: a demo pública não manda e-mails.
 - **Ingressos:** o QR de cada Ingresso carrega um token derivado por HMAC de uma chave fora do banco (parâmetro `ticket-token-key`; não troque depois de emitir Ingressos); o banco guarda só o SHA-256 do token.
 
@@ -112,10 +138,12 @@ src/
   TicketGate.Infrastructure    EF Core/PostgreSQL e adaptadores das portas
   TicketGate.Api               controllers, OpenAPI, ProblemDetails; serve a SPA
   TicketGate.MigrationService  aplica as migrations do EF Core e termina
+  TicketGate.SweepJob          roda as varreduras uma vez e termina (Job agendado em produção)
   TicketGate.FakePixGateway    Gateway Pix Simulado: Cobranças (API Pix do BACEN) e Banco Simulado; Minimal API
   TicketGate.AppHost           orquestração Aspire (dev)
   TicketGate.ServiceDefaults   telemetria, health checks e resiliência compartilhados
   web/                         SPA React
+infra/                         Bicep, script de deploy e configuração inicial da Azure
 tests/
   TicketGate.Domain.UnitTests      invariantes do domínio (xUnit + Shouldly)
   TicketGate.Api.IntegrationTests  API real + PostgreSQL (Testcontainers) + Respawn

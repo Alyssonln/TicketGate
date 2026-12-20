@@ -49,7 +49,7 @@ public sealed partial class OverdueOrderSettlement(
         }
         catch (PixGatewayUnavailableException exception)
         {
-            LogPostponed(logger, exception, order.Code);
+            LogPostponed(logger, exception, order.Code, order.ChargeTxid);
             return OverdueOutcome.Postponed;
         }
 
@@ -60,7 +60,7 @@ public sealed partial class OverdueOrderSettlement(
             switch (await payments.ApplyAsync(pix, PixSource.Reconciliation, cancellationToken))
             {
                 case PixOutcome.Paid:
-                    LogReconciled(logger, order.Code, pix.EndToEndId);
+                    LogReconciled(logger, order.Code, pix.EndToEndId, pix.Txid);
                     return OverdueOutcome.Paid;
                 case PixOutcome.ExpiredAndRefunded:
                     // Paid too late: it expired the Order itself, and is given back.
@@ -90,19 +90,19 @@ public sealed partial class OverdueOrderSettlement(
             return OverdueOutcome.AlreadyEnded;
         }
 
-        LogExpired(logger, order.Code);
+        LogExpired(logger, order.Code, order.ChargeTxid);
         await OrderUpdates.TellBuyerAsync(notifier, order, logger);
         return OverdueOutcome.Expired;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderCode} expired; its Tickets are back on sale")]
-    private static partial void LogExpired(ILogger logger, string orderCode);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Order {OrderCode} (txid {Txid}) expired; its Tickets are back on sale")]
+    private static partial void LogExpired(ILogger logger, string orderCode, string txid);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderCode} was paid by Pix {EndToEndId}, whose webhook never arrived")]
-    private static partial void LogReconciled(ILogger logger, string orderCode, string endToEndId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Order {OrderCode} was paid by Pix {EndToEndId} (txid {Txid}), whose webhook never arrived")]
+    private static partial void LogReconciled(ILogger logger, string orderCode, string endToEndId, string txid);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Pix gateway could not be asked about overdue Order {OrderCode}; it waits for the next sweep")]
-    private static partial void LogPostponed(ILogger logger, Exception exception, string orderCode);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Pix gateway could not be asked about overdue Order {OrderCode} (txid {Txid}); it waits for the next sweep")]
+    private static partial void LogPostponed(ILogger logger, Exception exception, string orderCode, string txid);
 }
 
 public sealed record ExpireOverdueOrdersCommand;
