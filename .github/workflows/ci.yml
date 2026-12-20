@@ -135,7 +135,8 @@ jobs:
       id-token: write # signs in to Azure as this workflow (OIDC): no Azure password is stored anywhere
     env:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      VERSION: ${{ github.sha }}
+      # Not VERSION: MSBuild would take it for the projects' own version, and a commit is not a valid one.
+      IMAGE_VERSION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -175,7 +176,7 @@ jobs:
           publish() {
             dotnet publish "src/$1" --configuration Release --os linux --arch x64 /t:PublishContainer \
               -p PublishReadyToRun=true \
-              -p ContainerRegistry=ghcr.io -p ContainerRepository="$repository" -p ContainerImageTag="$2-$VERSION"
+              -p ContainerRegistry=ghcr.io -p ContainerRepository="$repository" -p ContainerImageTag="$2-$IMAGE_VERSION"
           }
           publish TicketGate.Api api
           publish TicketGate.FakePixGateway gateway
@@ -189,7 +190,7 @@ jobs:
           token=$(curl -s "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r '.token // empty')
           curl -sf -o /dev/null -H "Authorization: Bearer $token" \
             -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
-            "https://ghcr.io/v2/$repository/manifests/api-$VERSION" \
+            "https://ghcr.io/v2/$repository/manifests/api-$IMAGE_VERSION" \
             || { echo "::error::Make the ghcr.io package public (its settings, Change visibility), then run this job again."; exit 1; }
 
       - uses: azure/login@v3
