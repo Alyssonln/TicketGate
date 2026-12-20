@@ -2,7 +2,7 @@
 
 A demo pública precisa ter **custo zero**. Por isso ela roda no Azure Container Apps (plano Consumption) com **escala a zero** e usa o banco do Neon Postgres Free. Esse requisito molda a arquitetura de três formas:
 - nada pode depender de um processo sempre ligado;
-- o trabalho periódico (expirar Reservas e acompanhar Devoluções pendentes a cada 5 min, e o reset diário da demo) roda como **Container Apps Jobs** agendados;
+- o trabalho periódico (expirar Reservas e acompanhar Devoluções pendentes a cada 15 min, e o reset diário da demo) roda como **Container Apps Jobs** agendados;
 - as imagens de capa ficam no próprio Postgres, porque o Blob Storage é cobrado.
 
 Ver [Onde a demo pública roda e como o CI/CD publica?](https://github.com/Alyssonln/TicketGate/issues/20).
@@ -16,10 +16,14 @@ Ver [Onde a demo pública roda e como o CI/CD publica?](https://github.com/Alyss
 
 ## Consequences
 
-- **Expiração:** a lógica é um caso de uso único. Em produção, ele roda num Job a cada 5 min; no dev, num `BackgroundService`. O estoque de uma Reserva expirada pode levar até ~5 min a mais para voltar, e por isso leituras e ações tratam o Pedido vencido como expirado sem esperar a varredura.
+- **Expiração:** a lógica é um caso de uso único. Em produção, ele roda num Job a cada 15 min (`TicketGate.SweepJob`); no dev, num `BackgroundService`. O estoque de uma Reserva expirada pode levar até ~15 min a mais para voltar, e por isso leituras e ações tratam o Pedido vencido como expirado sem esperar a varredura.
+- **Por que 15 min, e não 5:** o Neon só dorme depois de 5 min sem uso. Uma varredura a cada 5 min o manteria sempre acordado, e 0,25 CU o mês inteiro são ~182 CU-h, acima das 100 gratuitas. A cada 15 min são ~65 CU-h, e sobra para as visitas.
+- **Chaves da sessão:** cada partida é uma máquina nova. As chaves que protegem os cookies ficam no banco (`Sessions:KeysInDatabase`); sem isso, todos seriam desconectados a cada partida. O reset da demo as preserva.
+- **Uma réplica no máximo:** limita o gasto possível e dispensa um backplane para o SignalR.
+- **Publicação sem `azd`:** o `azd` com Aspire cria um Azure Container Registry. As imagens vão para o GitHub Container Registry, gratuito para pacotes públicos, e a infraestrutura é um Bicep próprio (`infra/`).
 - **Webhooks:** as retentativas do Gateway Pix Simulado só acontecem enquanto ele está acordado. A reconciliação antes de expirar (`GET /cob/{txid}`) é a rede de segurança.
 - **Devoluções:** a varredura de Devoluções (caso de uso, como a expiração) pede de novo ao Gateway as que ele não recebeu e conclui as que ele já devolveu sem o webhook chegar (`GET /pix/{e2eid}/devolucao/{id}`).
 - **E-mails:** o outbox é gravado na transação do fato de negócio e entregue por um caso de uso (`SendPendingEmails`) que, no dev, um `BackgroundService` roda a cada poucos segundos rumo ao Mailpit. A demo pública não envia nada (`Emails:Delivery:Enabled` desligado): as mensagens ficam no outbox, sem envio, e é dali que a página "E-mails recebidos (demo)" as lê. Se um provedor de e-mail real entrar um dia, o envio vira mais um Job agendado, como as varreduras.
-- **Partida a frio:** leva alguns segundos na primeira visita, e a SPA mostra uma tela de "carregando".
+- **Partida a frio:** leva alguns segundos na primeira visita. A SPA avisa que o servidor está acordando quando uma resposta demora mais de 3 s. Como é a própria API que serve a SPA, o navegador espera em branco até ela acordar; o aviso cobre o que vem depois (o banco, o Gateway) e quem já estava com a página aberta.
 - **Imagens:** ficam em `bytea` atrás de `IImageStorage`. Trocar para Blob Storage depois é só trocar a implementação.
 - **Cotas:** as cotas gratuitas mudam com o tempo. Reconfirme os valores antes de cada mudança relevante de carga.

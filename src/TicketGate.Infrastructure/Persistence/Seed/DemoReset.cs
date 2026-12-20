@@ -10,8 +10,11 @@ namespace TicketGate.Infrastructure.Persistence.Seed;
 /// </summary>
 public static class DemoReset
 {
-    /// <summary>Reference data that comes with the schema (a migration's HasData), not with the seed.</summary>
-    private static readonly string[] Kept = ["AspNetRoles"];
+    /// <summary>
+    /// Not the demo's data: the roles come with the schema (a migration's HasData), and the session keys belong to the
+    /// API, which may be running and holds them in memory.
+    /// </summary>
+    private static readonly string[] Kept = ["AspNetRoles", "DataProtectionKeys"];
 
     public static async Task WipeAsync(TicketGateDbContext db, CancellationToken cancellationToken)
     {

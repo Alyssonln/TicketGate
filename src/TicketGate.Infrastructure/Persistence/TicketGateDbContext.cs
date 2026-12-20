@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ namespace TicketGate.Infrastructure.Persistence;
 
 /// <summary>The platform's database: the domain's aggregates plus the accounts of ASP.NET Core Identity.</summary>
 public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     /// <summary>Name of the connection string (and of the Aspire database resource).</summary>
     public const string ConnectionStringName = "ticketgate";
@@ -32,6 +33,9 @@ public sealed class TicketGateDbContext(DbContextOptions<TicketGateDbContext> op
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+
+    /// <summary>The keys that protect the session cookies, where the API keeps them here (<c>Sessions:KeysInDatabase</c>).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     internal DbSet<ImageRecord> Images => Set<ImageRecord>();
 

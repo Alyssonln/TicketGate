@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's checks; on main, a deploy already under way is left to finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -112,3 +113,97 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  infrastructure:
+    name: Infrastructure (Bicep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The template compiles
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+  # Publishes the demo (ADR 0004). Skipped until infra/setup.ps1 has been run once for the repository.
+  deploy:
+    name: Deploy (Azure Container Apps)
+    needs: [backend, frontend, infrastructure]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # the images, on ghcr.io
+      id-token: write # signs in to Azure as this workflow (OIDC): no Azure password is stored anywhere
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      VERSION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/web/pnpm-lock.yaml
+
+      # The API serves the built SPA from its web root: one origin (ADR 0003).
+      - name: Build the SPA into the API
+        run: |
+          pnpm --dir src/web install --frozen-lockfile
+          pnpm --dir src/web build
+          cp -r src/web/dist src/TicketGate.Api/wwwroot
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # One package, one tag per app. The .NET SDK builds the images: there are no Dockerfiles.
+      # Compiled ahead of time (ReadyToRun), so that they wake up sooner on a quarter of a CPU.
+      - name: Publish the images
+        run: |
+          repository="${GITHUB_REPOSITORY,,}"
+          echo "IMAGES=ghcr.io/$repository" >> "$GITHUB_ENV"
+          publish() {
+            dotnet publish "src/$1" --configuration Release --os linux --arch x64 /t:PublishContainer \
+              -p PublishReadyToRun=true \
+              -p ContainerRegistry=ghcr.io -p ContainerRepository="$repository" -p ContainerImageTag="$2-$VERSION"
+          }
+          publish TicketGate.Api api
+          publish TicketGate.FakePixGateway gateway
+          publish TicketGate.MigrationService migrations
+          publish TicketGate.SweepJob sweeps
+
+      # Azure pulls them without a password, which only a public package allows.
+      - name: The images are public
+        run: |
+          repository="${IMAGES#ghcr.io/}"
+          token=$(curl -s "https://ghcr.io/token?scope=repository:$repository:pull" | jq -r '.token // empty')
+          curl -sf -o /dev/null -H "Authorization: Bearer $token" \
+            -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+            "https://ghcr.io/v2/$repository/manifests/api-$VERSION" \
+            || { echo "::error::Make the ghcr.io package public (its settings, Change visibility), then run this job again."; exit 1; }
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy, with the migrations before the new revision
+        env:
+          DATABASE_CONNECTION: ${{ secrets.DATABASE_CONNECTION }}
+          GATEWAY_DATABASE_CONNECTION: ${{ secrets.GATEWAY_DATABASE_CONNECTION }}
+          GATEWAY_API_KEY: ${{ secrets.GATEWAY_API_KEY }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          TICKET_TOKEN_KEY: ${{ secrets.TICKET_TOKEN_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: bash infra/deploy.sh

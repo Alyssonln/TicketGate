@@ -1,5 +1,7 @@
+using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -28,8 +30,8 @@ public static class Extensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Turn on resilience by default
-            http.AddStandardResilienceHandler();
+            // Turn on resilience by default; production gives a sleeping service time to wake up (infra/main.bicep)
+            http.AddStandardResilienceHandler(options => builder.Configuration.GetSection("Http:Resilience").Bind(options));
 
             // Turn on service discovery by default
             http.AddServiceDiscovery();
@@ -87,12 +89,17 @@ public static class Extensions
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
 
-        // Uncomment the following lines to enable the Azure Monitor exporter (requires the Azure.Monitor.OpenTelemetry.AspNetCore package)
-        //if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
-        //{
-        //    builder.Services.AddOpenTelemetry()
-        //       .UseAzureMonitor();
-        //}
+        // Application Insights, in production. Traces are sampled to stay within the free quota; logs are not, so that
+        // an Order can always be followed by its code, txid and endToEndId.
+        if (builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"] is { Length: > 0 } applicationInsights)
+        {
+            builder.Services.AddOpenTelemetry().UseAzureMonitorExporter(options =>
+            {
+                options.ConnectionString = applicationInsights;
+                options.TracesPerSecond = 1;
+                options.EnableTraceBasedLogsSampler = false;
+            });
+        }
 
         return builder;
     }

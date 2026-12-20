@@ -8,6 +8,7 @@
     <Project Path="src/TicketGate.Infrastructure/TicketGate.Infrastructure.csproj" />
     <Project Path="src/TicketGate.MigrationService/TicketGate.MigrationService.csproj" />
     <Project Path="src/TicketGate.ServiceDefaults/TicketGate.ServiceDefaults.csproj" />
+    <Project Path="src/TicketGate.SweepJob/TicketGate.SweepJob.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TicketGate.Api.IntegrationTests/TicketGate.Api.IntegrationTests.csproj" />

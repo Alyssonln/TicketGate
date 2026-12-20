@@ -8,6 +8,7 @@ import { RequireAuth } from './features/account/RequireAuth';
 import { SessionExpiryWatcher } from './features/account/SessionExpiryWatcher';
 import { EventPage } from './features/catalog/EventPage';
 import { HomePage } from './features/catalog/HomePage';
+import { ColdStart } from './features/coldStart/ColdStart';
 import { DemoInboxPage } from './features/demo/DemoInboxPage';
 import { CheckoutPage } from './features/orders/CheckoutPage';
 import { MyTicketsPage } from './features/tickets/MyTicketsPage';
@@ -27,6 +28,7 @@ export function App() {
   return (
     <>
       <SessionExpiryWatcher />
+      <ColdStart />
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<HomePage />} />

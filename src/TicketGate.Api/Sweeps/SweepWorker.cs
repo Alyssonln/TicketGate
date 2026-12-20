@@ -3,7 +3,7 @@ namespace TicketGate.Api.Sweeps;
 /// <summary>
 /// Runs a sweep (a use case that settles what is overdue) every <see cref="Interval"/> while the API is up, if
 /// <see cref="Enabled"/>: in development. In production the API scales to zero, so these are off there and a
-/// scheduled Job runs the same use cases (ADR 0004; the Job itself comes with the deployment, issue #39).
+/// scheduled Job runs the same use cases (TicketGate.SweepJob, ADR 0004).
 /// </summary>
 internal abstract partial class SweepWorker(IServiceScopeFactory scopes, ILogger logger) : BackgroundService
 {

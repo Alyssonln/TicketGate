@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# The built SPA, copied into the API to publish it (ci.yml)
+src/TicketGate.Api/wwwroot/
