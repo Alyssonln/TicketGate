@@ -1,6 +1,6 @@
 <#
 Prepares, once, what the deploy needs: a resource group, an identity this repository's main branch signs in as
-(OIDC, so no Azure password is stored), and the secrets. Nothing created here is billed. Safe to run again: secrets
+(OIDC, so no Azure password is stored), another for the usage guard, and the secrets. Nothing created here is billed. Safe to run again: secrets
 that already exist are kept, except the connection strings, which are asked for again.
 
 Before it: `az login`, `gh auth login`, and two databases in the Neon project, "ticketgate" and "fakepix".
@@ -46,7 +46,7 @@ function Get-ConnectionString([string] $Database) {
 }
 
 Write-Host 'Azure: providers, resource group and identity...'
-foreach ($provider in 'Microsoft.App', 'Microsoft.OperationalInsights', 'Microsoft.Insights') {
+foreach ($provider in 'Microsoft.App', 'Microsoft.OperationalInsights', 'Microsoft.Insights', 'Microsoft.ManagedIdentity') {
     Invoke-Checked { az provider register --namespace $provider --wait } | Out-Null
 }
 $groupId = Invoke-Checked { az group create --name $ResourceGroup --location $Location --query id --output tsv }
@@ -65,6 +65,14 @@ if (-not $principalId) {
 Invoke-Checked {
     az role assignment create --assignee-object-id $principalId --assignee-principal-type ServicePrincipal --role Contributor --scope $groupId
 } | Out-Null
+
+# What the usage guard runs as (guard.sh): reads how much the apps used, and stops or starts them. Only in this group.
+$guardId = Invoke-Checked { az identity create --name ticketgate-usage-guard --resource-group $ResourceGroup --location $Location --query principalId --output tsv }
+foreach ($role in 'Monitoring Reader', 'Container Apps Contributor') {
+    Invoke-Checked {
+        az role assignment create --assignee-object-id $guardId --assignee-principal-type ServicePrincipal --role $role --scope $groupId
+    } | Out-Null
+}
 
 # How GitHub names this repository in its tokens (newer repositories carry their numeric ids).
 $subject = Invoke-Checked { gh api "repos/$repository/actions/oidc/customization/sub" } | Out-String | ConvertFrom-Json

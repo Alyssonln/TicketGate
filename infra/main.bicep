@@ -36,7 +36,7 @@ param adminPassword string
 
 var name = 'ticketgate'
 var adminEmail = 'admin@ticketgate.local'
-// Enough for .NET, and 180,000 free vCPU-seconds a month are 200 hours of one of these.
+// Enough for .NET (guard.sh counts on this size), and 180,000 free vCPU-seconds a month are 200 hours of one of these.
 var small = { cpu: json('0.25'), memory: '0.5Gi' }
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
@@ -183,6 +183,47 @@ resource demoReset 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
             { name: 'Seed__Reset', value: 'true' }
             { name: 'OTEL_SERVICE_NAME', value: 'demo-reset' }
           ])
+        }
+      ]
+    }
+  }
+}
+
+// What the usage guard signs in as. infra/setup.ps1 creates it: the deploy itself may not hand out permissions.
+resource guardIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: '${name}-usage-guard'
+}
+
+// Stops the apps before the month's free quota runs out (guard.sh). Every 4 hours: both apps awake all that time use
+// 7,200 vCPU-seconds, well within what its limit leaves over.
+resource usageGuard 'Microsoft.App/jobs@2024-03-01' = if (publishApps) {
+  name: '${name}-usage-guard'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${guardIdentity.id}': {} }
+  }
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Schedule'
+      scheduleTriggerConfig: { cronExpression: '20 */4 * * *', parallelism: 1, replicaCompletionCount: 1 }
+      replicaTimeout: 600
+      replicaRetryLimit: 1
+    }
+    template: {
+      containers: [
+        {
+          name: 'usage-guard'
+          image: 'mcr.microsoft.com/azure-cli:2.94.0'
+          command: ['/bin/bash', '-c', loadTextContent('guard.sh')]
+          resources: small
+          env: [
+            { name: 'AZURE_CLIENT_ID', value: guardIdentity.properties.clientId }
+            { name: 'RESOURCE_GROUP_ID', value: resourceGroup().id }
+            { name: 'APPS', value: '${name} ${name}-pix' }
+          ]
         }
       ]
     }

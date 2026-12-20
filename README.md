@@ -106,12 +106,12 @@ Em produção, um Job varre Pedidos vencidos e Devoluções a cada 15 min, e out
 | [Neon Free](https://neon.com/docs/introduction/plans) | 100 CU-h, 1 GB de dados, 5 GB de tráfego | dorme entre as varreduras; se a cota acabar, para em vez de cobrar |
 | [GitHub Container Registry](https://docs.github.com/en/billing/concepts/product-billing/github-packages) | sem limite para pacotes públicos | o pacote é público |
 
-O Container Apps não tem trava de gasto: com as duas apps acordadas o mês inteiro, o uso passaria da cota e seria cobrado. Por isso vale criar um alerta de orçamento na assinatura.
+O Container Apps não tem limite de gasto próprio. Por isso um Job ([infra/guard.sh](infra/guard.sh)) soma, a cada 4 horas, quanto as apps usaram no mês. Aos 120.000 vCPU-s ou 1,6 milhão de requisições ele as desliga, antes de existir cobrança, e as religa no mês seguinte.
 
 **Configurar uma vez**, com a [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) e a [GitHub CLI](https://cli.github.com) autenticadas (`az login`, `gh auth login`):
 
 1. No projeto do Neon, crie os bancos `ticketgate` e `fakepix`.
-2. Rode `infra/setup.ps1`. Ele cria o grupo de recursos e a identidade do deploy, gera as chaves e pede a connection string do Neon, que vai direto para os secrets do GitHub.
+2. Rode `infra/setup.ps1`. Ele cria o grupo de recursos e as identidades do deploy e da trava de consumo, gera as chaves e pede a connection string do Neon, que vai direto para os secrets do GitHub.
 
 ## Como rodar
 
