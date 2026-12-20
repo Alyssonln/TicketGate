@@ -133,6 +133,19 @@ public sealed partial class OrderTests
     }
 
     [Fact]
+    public void An_order_can_expire_once_its_charge_did_before_its_reservation_ends()
+    {
+        var order = Place(AnEvent.Build(), (null, 1));
+        order.AttachCharge("00020101021226...6304ABCD", Now.AddMinutes(15), TimeSpan.FromMinutes(2), Now);
+
+        Should.Throw<DomainException>(() => order.Expire(Now.AddMinutes(15).AddTicks(-1)));
+        order.Expire(Now.AddMinutes(15));
+
+        order.Status.ShouldBe(OrderStatus.Expired);
+        order.DomainEvents.ShouldContain(new OrderExpired(order));
+    }
+
+    [Fact]
     public void An_order_is_paid_only_once()
     {
         var order = Place(AnEvent.Build(), (null, 1));

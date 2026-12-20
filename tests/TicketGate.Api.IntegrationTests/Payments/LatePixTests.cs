@@ -76,6 +76,25 @@ public sealed class LatePixTests(PostgresApi fixture) : PostgresApiTest(fixture)
     }
 
     [Fact]
+    public async Task A_pix_of_an_order_the_buyer_already_replaced_is_given_back_and_the_new_order_stands()
+    {
+        var @event = await Catalog.AddEventAsync(ticketTypes: [("Pista", 180m, 100)]);
+        var buyer = await BuyerSession.SignUpAsync(Api);
+        var old = await buyer.PlacedAsync(@event, 1);
+        // Paid in the Charge's last second, but neither the webhook nor the provider says so yet.
+        var pix = PixWebhooks.PixFor(old, Api.Clock.GetUtcNow().AddMinutes(15).AddSeconds(-1));
+        Api.Clock.Advance(TimeSpan.FromMinutes(15));
+        var replacement = await buyer.PlacedAsync(@event, 1);
+
+        (await Pix.NotifyAsync(pix)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        Api.PixGateway.Refunds.ShouldHaveSingleItem().EndToEndId.ShouldBe(pix.EndToEndId);
+        (await BuyerSession.ReadAsync(await buyer.GetAsync(old.Id))).Status.ShouldBe("Expired");
+        (await BuyerSession.ReadAsync(await buyer.GetAsync(replacement.Id))).Status.ShouldBe("AwaitingPayment");
+        (await AvailableAsync(@event)).ShouldBe(99);
+    }
+
+    [Fact]
     public async Task The_same_late_pix_notified_again_is_given_back_once()
     {
         var @event = await Catalog.AddEventAsync(ticketTypes: [("Pista", 180m, 100)]);

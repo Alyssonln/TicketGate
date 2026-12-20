@@ -90,6 +90,9 @@ public interface IOrderRepository
     Task<IReadOnlyList<Order>> ListOverdueReservingAsync(
         IReadOnlyCollection<Guid> ticketTypeIds, DateTimeOffset now, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Awaiting payment → Expired, returning its stock, if it is past its expiry at <paramref name="now"/>.</summary>
+    /// <summary>
+    /// Awaiting payment → Expired, returning its stock, if its Charge expired by <paramref name="now"/> (as
+    /// <see cref="Order.IsChargeExpiredAt"/>; whether to wait for the Reservation's margin is up to the caller).
+    /// </summary>
     Task<bool> ExpireAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken);
 }

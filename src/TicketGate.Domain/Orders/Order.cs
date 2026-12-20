@@ -156,8 +156,9 @@ public sealed class Order
     }
 
     /// <summary>
-    /// Its Reservation ended at or before <paramref name="now"/> without payment: the Order is Expired and
-    /// <see cref="OrderExpired"/> is raised. The database applies the same rule as a conditional UPDATE, which is what
+    /// Its Charge expired at or before <paramref name="now"/> without payment: the Order is Expired and
+    /// <see cref="OrderExpired"/> is raised. Left alone, it waits for its Reservation to end (<see cref="IsExpiredAt"/>);
+    /// its Buyer ordering again ends it sooner. The database applies the same rule as a conditional UPDATE, which is what
     /// settles a race with a payment, the Buyer giving up or another sweep.
     /// </summary>
     public void Expire(DateTimeOffset now)
@@ -167,9 +168,9 @@ public sealed class Order
             throw new DomainException($"Order {Code} is {Status}; only an Order awaiting payment expires.");
         }
 
-        if (!IsExpiredAt(now))
+        if (!IsChargeExpiredAt(now))
         {
-            throw new DomainException($"The Reservation of Order {Code} has not ended yet.");
+            throw new DomainException($"The Charge of Order {Code} has not expired yet.");
         }
 
         Status = OrderStatus.Expired;
@@ -179,6 +180,12 @@ public sealed class Order
 
     /// <summary>Awaiting payment past its expiry, the Order is expired even before anything records it.</summary>
     public bool IsExpiredAt(DateTimeOffset now) => now >= ExpiresAt;
+
+    /// <summary>
+    /// Whether its Charge can no longer be paid. The Reservation may outlive it by a margin, for a Pix already on its
+    /// way (<see cref="AttachCharge"/>).
+    /// </summary>
+    public bool IsChargeExpiredAt(DateTimeOffset now) => now >= (ChargeExpiresAt ?? ExpiresAt);
 
     /// <summary>How the Order reads at <paramref name="now"/>: awaiting payment past its Reservation, it is Expired.</summary>
     public OrderStatus StatusAt(DateTimeOffset now) =>

@@ -22,7 +22,8 @@ public enum OverdueOutcome
 }
 
 /// <summary>
-/// Settles an Order awaiting payment whose Reservation ended. The provider is asked first, so a Pix whose webhook
+/// Settles an Order awaiting payment whose Reservation ended, or whose Charge expired and whose Buyer is ordering
+/// again. The provider is asked first, so a Pix whose webhook
 /// was lost still pays it (through <see cref="PixPayments"/>, so a late webhook is a repeat); otherwise it expires
 /// and its stock goes back on sale. Both are conditional transitions: whichever of them, a webhook or another sweep
 /// gets there first wins, and only the winner moves stock.

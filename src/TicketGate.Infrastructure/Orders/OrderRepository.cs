@@ -136,7 +136,7 @@ internal sealed class OrderRepository(TicketGateDbContext db) : IOrderRepository
         EndAsync(orderId, OrderStatus.Cancelled, o => o.ExpiresAt > now, now, cancellationToken);
 
     public Task<bool> ExpireAsync(Guid orderId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        EndAsync(orderId, OrderStatus.Expired, o => o.ExpiresAt <= now, now, cancellationToken);
+        EndAsync(orderId, OrderStatus.Expired, o => (o.ChargeExpiresAt ?? o.ExpiresAt) <= now, now, cancellationToken);
 
     /// <summary>
     /// Ends an Order awaiting payment and gives its stock back, in one transaction. The status change is the

@@ -143,6 +143,27 @@ public sealed partial class PlaceOrderTests(PostgresApi fixture) : PostgresApiTe
     }
 
     [Fact]
+    public async Task Once_the_charge_expired_a_new_order_can_be_placed_though_the_reservation_has_its_margin_left()
+    {
+        var @event = await Catalog.AddEventAsync(ticketTypes: [("Pista", 180m, 2)]);
+        var buyer = await BuyerSession.SignUpAsync(Api);
+        var old = await buyer.PlacedAsync(@event, 2);
+
+        Api.Clock.Advance(TimeSpan.FromMinutes(15) - TimeSpan.FromSeconds(1));
+        (await BuyerSession.ReadAsync(await buyer.PlaceAsync(@event, 2))).Id.ShouldBe(old.Id);
+
+        // The Charge can no longer be paid; its Reservation would hold the last Tickets for two minutes more.
+        Api.Clock.Advance(TimeSpan.FromSeconds(1));
+        var response = await buyer.PlaceAsync(@event, 2);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var order = await BuyerSession.ReadAsync(response);
+        order.Id.ShouldNotBe(old.Id);
+        order.Charge!.ExpiresAt.ShouldBe(Api.Clock.GetUtcNow().AddMinutes(15));
+        (await BuyerSession.ReadAsync(await buyer.GetAsync(old.Id))).Status.ShouldBe("Expired");
+    }
+
+    [Fact]
     public async Task An_order_past_its_expiry_reads_as_expired()
     {
         var @event = await Catalog.AddEventAsync(ticketTypes: [("Pista", 180m, 100)]);

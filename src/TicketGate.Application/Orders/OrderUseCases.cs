@@ -62,12 +62,13 @@ public sealed partial class PlaceOrderHandler(
         var now = clock.GetUtcNow();
         if (await orders.FindAwaitingPaymentAsync(buyerId, @event.Id, cancellationToken) is { } pending)
         {
-            if (!pending.IsExpiredAt(now))
+            if (!pending.IsChargeExpiredAt(now))
             {
                 return await ExistingAsync(pending, cancellationToken);
             }
 
-            // Overdue but not yet settled: settle it now. Expired, it frees its stock and makes room for a new Order;
+            // It can no longer be paid: settle it now, without waiting for the Reservation's margin, which would only
+            // keep the Buyer from ordering again. Expired, it frees its stock and makes room for a new Order;
             // paid after all, it is what the Buyer gets back (not a second Charge). If the provider cannot be asked, it
             // cannot issue a new Charge either.
             switch (await overdue.SettleAsync(pending, cancellationToken))
